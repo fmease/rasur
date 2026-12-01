@@ -909,6 +909,7 @@ pub(crate) fn lex_keyword(source: &str, stropped: Stropped, edition: Edition) ->
         "pattern_type" if stropped => TokenKind::PatternType,
         "priv" => TokenKind::Priv,
         "pub" => TokenKind::Pub,
+        "raw_handle" if stropped => TokenKind::RawHandle,
         "ref" => TokenKind::Ref,
         "return" => TokenKind::Return,
         "self" => TokenKind::SelfLower,

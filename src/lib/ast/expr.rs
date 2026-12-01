@@ -45,6 +45,7 @@ pub enum ExprKind<'src> {
     Move(Box<Expr<'src>>),
     OffsetOf(Box<Ty<'src>>, Vec<Ident<'src>>),
     Path(Box<ExtPath<'src, ObligatorilyDisambiguatedGenericArgs>>),
+    RawHandle(Box<Expr<'src>>),
     Range(Option<Box<Expr<'src>>>, Option<Box<Expr<'src>>>, RangeExprKind),
     Repeat(Box<Expr<'src>>, Box<Expr<'src>>),
     Return(Option<Box<Expr<'src>>>),
@@ -98,6 +99,7 @@ impl ExprKind<'_> {
             | Self::Move(_)
             | Self::OffsetOf(..)
             | Self::Path(_)
+            | Self::RawHandle(_)
             | Self::Range(..)
             | Self::Repeat(..)
             | Self::Return(_)

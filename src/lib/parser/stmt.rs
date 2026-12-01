@@ -119,6 +119,7 @@ impl ast::ExprKind<'_> {
             | Self::Move(_)
             | Self::OffsetOf(..)
             | Self::Path(_)
+            | Self::RawHandle(_)
             | Self::Repeat(..)
             | Self::Try(_)
             | Self::Tuple(_)

@@ -644,6 +644,14 @@ impl<'src> super::Parser<'_, '_, 'src> {
 
                 return Ok(ast::ExprKind::Array(elems));
             }
+            TokenKind::RawHandle => {
+                self.advance();
+                self.feature(Feature::internal_syntax, start);
+                self.parse(TokenKind::OpenRoundBracket)?;
+                let expr = self.parse_expr()?;
+                self.parse(TokenKind::CloseRoundBracket)?;
+                return Ok(ast::ExprKind::RawHandle(Box::new(expr)));
+            }
             TokenKind::Return => {
                 self.advance();
                 // NOTE: Re. StructPolicy::Allowed -- yes, indeed!

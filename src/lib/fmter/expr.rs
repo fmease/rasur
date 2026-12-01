@@ -31,12 +31,10 @@ impl<'src> Fmt for (ast::ExprKind<'src>, Vec<ast::Attr<'src, ast::InnerAttrStyle
         let (expr, attrs) = self;
 
         match expr {
-            ast::ExprKind::TypeAscribe(expr, ty) => {
-                fmt!(cx, "k#type_ascribe(");
-                expr.fmt(cx);
-                fmt!(cx, ", ");
-                ty.fmt(cx);
-                fmt!(cx, ")");
+            ast::ExprKind::Array(elems) => {
+                fmt!(cx, "[");
+                elems.interleave(", ").fmt(cx);
+                fmt!(cx, "]");
             }
             ast::ExprKind::Await(expr) => {
                 expr.fmt(cx);
@@ -46,36 +44,19 @@ impl<'src> Fmt for (ast::ExprKind<'src>, Vec<ast::Attr<'src, ast::InnerAttrStyle
                 fmt!(cx, "become ");
                 expr.fmt(cx);
             }
-            ast::ExprKind::UnOp(op, expr) => {
-                fmt!(cx, "{}", op.symbol());
-                expr.fmt(cx);
-            }
-            ast::ExprKind::Cast(expr, ty) => {
-                expr.fmt(cx);
-                fmt!(cx, " as ");
-                ty.fmt(cx);
-            }
             ast::ExprKind::BinOp(op, left, right) => {
                 left.fmt(cx);
                 fmt!(cx, " {} ", op.symbol());
                 right.fmt(cx);
             }
-            ast::ExprKind::Range(left, right, kind) => {
-                left.fmt(cx);
-                let symbol = match kind {
-                    ast::RangeExprKind::Exclusive => "..",
-                    ast::RangeExprKind::Inclusive => "..=",
-                };
-                symbol.fmt(cx);
-                right.fmt(cx);
+            ast::ExprKind::Block(label, block) => {
+                label.map(LoopLabel).fmt(cx);
+                (*block, attrs).fmt(cx);
             }
-            ast::ExprKind::Wildcard => fmt!(cx, "_"),
-            ast::ExprKind::Continue(label) => {
-                fmt!(cx, "continue");
-                if let Some(label) = label {
-                    fmt!(cx, " ");
-                    label.fmt(cx);
-                }
+            ast::ExprKind::Borrow(kind, mut_, expr) => {
+                fmt!(cx, "&");
+                (kind, mut_).trailing_space().fmt(cx);
+                expr.fmt(cx);
             }
             ast::ExprKind::Break(label, expr) => {
                 fmt!(cx, "break");
@@ -88,20 +69,63 @@ impl<'src> Fmt for (ast::ExprKind<'src>, Vec<ast::Attr<'src, ast::InnerAttrStyle
                     expr.fmt(cx);
                 }
             }
-            ast::ExprKind::Return(expr) => {
-                fmt!(cx, "return");
-                if let Some(expr) = expr {
+            ast::ExprKind::Call(expr, args) => {
+                expr.fmt(cx);
+                fmt!(cx, "(");
+                args.interleave(", ").fmt(cx);
+                fmt!(cx, ")");
+            }
+            ast::ExprKind::Cast(expr, ty) => {
+                expr.fmt(cx);
+                fmt!(cx, " as ");
+                ty.fmt(cx);
+            }
+            ast::ExprKind::Closure(expr) => expr.fmt(cx),
+            ast::ExprKind::Continue(label) => {
+                fmt!(cx, "continue");
+                if let Some(label) = label {
                     fmt!(cx, " ");
-                    expr.fmt(cx);
+                    label.fmt(cx);
                 }
             }
+            ast::ExprKind::DirectConst(expr) => {
+                fmt!(cx, "k#gca(");
+                expr.fmt(cx);
+                fmt!(cx, ")");
+            }
+            ast::ExprKind::Field(expr, field) => {
+                expr.fmt(cx);
+                fmt!(cx, ".");
+                field.fmt(cx);
+            }
+            ast::ExprKind::ForLoop(expr) => (*expr, attrs).fmt(cx),
+            ast::ExprKind::GenBlock(kind, mode, block) => {
+                kind.trailing_space().fmt(cx);
+                mode.trailing_space().fmt(cx);
+                (*block, attrs).fmt(cx);
+            }
+            ast::ExprKind::Grouped(expr) => {
+                fmt!(cx, "(");
+                expr.fmt(cx);
+                fmt!(cx, ")");
+            }
             ast::ExprKind::If(expr) => expr.fmt(cx),
+            ast::ExprKind::Index(expr, index) => {
+                expr.fmt(cx);
+                fmt!(cx, "[");
+                index.fmt(cx);
+                fmt!(cx, "]");
+            }
+            ast::ExprKind::Let(expr) => expr.fmt(cx),
+            ast::ExprKind::Lit(lit) => lit.fmt(cx),
             ast::ExprKind::Loop(label, body) => {
                 label.map(LoopLabel).fmt(cx);
                 fmt!(cx, "loop ");
                 (*body, attrs).fmt(cx);
             }
+            ast::ExprKind::MacroCall(call) => call.fmt(cx),
             ast::ExprKind::Match(expr) => (*expr, attrs).fmt(cx),
+            ast::ExprKind::MethodCall(call) => call.fmt(cx),
             ast::ExprKind::Move(expr) => {
                 fmt!(cx, "move(");
                 expr.fmt(cx);
@@ -114,56 +138,20 @@ impl<'src> Fmt for (ast::ExprKind<'src>, Vec<ast::Attr<'src, ast::InnerAttrStyle
                 fields.interleave(".").fmt(cx);
                 fmt!(cx, ")");
             }
-            ast::ExprKind::WhileLoop(expr) => (*expr, attrs).fmt(cx),
-            ast::ExprKind::Let(expr) => expr.fmt(cx),
-            ast::ExprKind::Lit(lit) => lit.fmt(cx),
-            ast::ExprKind::Borrow(kind, mut_, expr) => {
-                fmt!(cx, "&");
-                (kind, mut_).trailing_space().fmt(cx);
-                expr.fmt(cx);
+            ast::ExprKind::Path(path) => path.fmt(cx),
+            ast::ExprKind::Range(left, right, kind) => {
+                left.fmt(cx);
+                let symbol = match kind {
+                    ast::RangeExprKind::Exclusive => "..",
+                    ast::RangeExprKind::Inclusive => "..=",
+                };
+                symbol.fmt(cx);
+                right.fmt(cx);
             }
-            ast::ExprKind::Try(expr) => {
+            ast::ExprKind::RawHandle(expr) => {
+                fmt!(cx, "k#raw_handle(");
                 expr.fmt(cx);
-                fmt!(cx, "?");
-            }
-            ast::ExprKind::Field(expr, field) => {
-                expr.fmt(cx);
-                fmt!(cx, ".");
-                field.fmt(cx);
-            }
-            ast::ExprKind::Call(expr, args) => {
-                expr.fmt(cx);
-                fmt!(cx, "(");
-                args.interleave(", ").fmt(cx);
                 fmt!(cx, ")");
-            }
-            ast::ExprKind::MethodCall(call) => call.fmt(cx),
-            ast::ExprKind::Index(expr, index) => {
-                expr.fmt(cx);
-                fmt!(cx, "[");
-                index.fmt(cx);
-                fmt!(cx, "]");
-            }
-            ast::ExprKind::Block(label, block) => {
-                label.map(LoopLabel).fmt(cx);
-                (*block, attrs).fmt(cx);
-            }
-            ast::ExprKind::GenBlock(kind, mode, block) => {
-                kind.trailing_space().fmt(cx);
-                mode.trailing_space().fmt(cx);
-                (*block, attrs).fmt(cx);
-            }
-            ast::ExprKind::SpecialBlock(kind, block) => {
-                kind.trailing_space().fmt(cx);
-                (*block, attrs).fmt(cx);
-            }
-            ast::ExprKind::Closure(expr) => expr.fmt(cx),
-            ast::ExprKind::ForLoop(expr) => (*expr, attrs).fmt(cx),
-            ast::ExprKind::Tuple(exprs) => Tup(exprs).fmt(cx),
-            ast::ExprKind::Array(elems) => {
-                fmt!(cx, "[");
-                elems.interleave(", ").fmt(cx);
-                fmt!(cx, "]");
             }
             ast::ExprKind::Repeat(elem, count) => {
                 fmt!(cx, "[");
@@ -172,14 +160,34 @@ impl<'src> Fmt for (ast::ExprKind<'src>, Vec<ast::Attr<'src, ast::InnerAttrStyle
                 count.fmt(cx);
                 fmt!(cx, "]");
             }
-            ast::ExprKind::Grouped(expr) => {
-                fmt!(cx, "(");
+            ast::ExprKind::Return(expr) => {
+                fmt!(cx, "return");
+                if let Some(expr) = expr {
+                    fmt!(cx, " ");
+                    expr.fmt(cx);
+                }
+            }
+            ast::ExprKind::SpecialBlock(kind, block) => {
+                kind.trailing_space().fmt(cx);
+                (*block, attrs).fmt(cx);
+            }
+            ast::ExprKind::Struct(expr) => expr.fmt(cx),
+            ast::ExprKind::Try(expr) => {
                 expr.fmt(cx);
+                fmt!(cx, "?");
+            }
+            ast::ExprKind::Tuple(exprs) => Tup(exprs).fmt(cx),
+            ast::ExprKind::TypeAscribe(expr, ty) => {
+                fmt!(cx, "k#type_ascribe(");
+                expr.fmt(cx);
+                fmt!(cx, ", ");
+                ty.fmt(cx);
                 fmt!(cx, ")");
             }
-            ast::ExprKind::Path(path) => path.fmt(cx),
-            ast::ExprKind::MacroCall(call) => call.fmt(cx),
-            ast::ExprKind::Struct(expr) => expr.fmt(cx),
+            ast::ExprKind::UnOp(op, expr) => {
+                fmt!(cx, "{}", op.symbol());
+                expr.fmt(cx);
+            }
             ast::ExprKind::UnsafeBinderCast(kind, expr, ty) => {
                 let name = match kind {
                     ast::UnsafeBinderCastKind::Wrap => "k#wrap_binder",
@@ -197,6 +205,8 @@ impl<'src> Fmt for (ast::ExprKind<'src>, Vec<ast::Attr<'src, ast::InnerAttrStyle
                 expr.fmt(cx);
                 fmt!(cx, ".use");
             }
+            ast::ExprKind::WhileLoop(expr) => (*expr, attrs).fmt(cx),
+            ast::ExprKind::Wildcard => fmt!(cx, "_"),
             ast::ExprKind::Yeet(expr) => {
                 fmt!(cx, "do yeet");
                 if let Some(expr) = expr {
@@ -214,11 +224,6 @@ impl<'src> Fmt for (ast::ExprKind<'src>, Vec<ast::Attr<'src, ast::InnerAttrStyle
             ast::ExprKind::Yield(ast::YieldExpr::Postfix(expr)) => {
                 expr.fmt(cx);
                 fmt!(cx, ".yield");
-            }
-            ast::ExprKind::DirectConst(expr) => {
-                fmt!(cx, "k#gca(");
-                expr.fmt(cx);
-                fmt!(cx, ")");
             }
         }
     }
