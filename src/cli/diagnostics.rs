@@ -179,6 +179,7 @@ impl ToDiagStr for Fragment {
             Self::GenericArg => "generic argument",
             Self::GenericParam => "generic parameter",
             Self::Item => "item",
+            Self::Label => "label",
             Self::Lit => "literal",
             Self::Pat => "pattern",
             Self::PathSegIdent => "path segment",

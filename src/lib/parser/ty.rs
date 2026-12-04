@@ -406,7 +406,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
     }
 
     fn fin_parse_ref_ty(&mut self) -> Result<ast::Ty<'src>> {
-        let lt = self.parse_lifetime();
+        let lt = self.consume_lifetime();
         let (kind, mut_) = self.parse_borrow_kind_and_mutability();
         let pointee = self.parse_ty_where(PlusPolicy::Yield)?;
         Ok(ast::Ty::Ref(Box::new(ast::RefTy { lt, kind, mut_, pointee })))
@@ -434,7 +434,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
         self.fin_parse_delim_seq(TokenPrefix::GreaterThan, SEPARATOR, |this| {
             let attrs = this.parse_attrs(ast::AttrStyle::Outer)?;
 
-            let (binder, kind) = if let Some(ast::Lifetime(lt)) = this.parse_lifetime() {
+            let (binder, kind) = if let Some(ast::Lifetime(lt)) = this.consume_lifetime() {
                 let bounds = if this.consume(TokenKind::SingleColon) {
                     this.parse_outlives_bounds()
                 } else {
@@ -526,7 +526,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
                 ty,
                 bounds,
             })
-        } else if let Some(lt) = self.parse_lifetime() {
+        } else if let Some(lt) = self.consume_lifetime() {
             self.parse(TokenKind::SingleColon)?;
             let bounds = self.parse_outlives_bounds();
             ast::PredicateKind::Outlives(ast::OutlivesPredicate { lt, bounds })
@@ -602,7 +602,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
             });
         }
 
-        if let Some(lt) = self.parse_lifetime() {
+        if let Some(lt) = self.consume_lifetime() {
             return Ok(ast::Bound::Outlives(lt));
         }
 
@@ -610,7 +610,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
             self.parse(TokenKind::SingleLessThan)?;
             let captures =
                 self.fin_parse_delim_seq(TokenPrefix::GreaterThan, TokenKind::Comma, |this| {
-                    if let Some(lt) = this.parse_lifetime() {
+                    if let Some(lt) = this.consume_lifetime() {
                         return Ok(ast::Capture::Lifetime(lt));
                     }
                     match this.token.kind {
@@ -756,7 +756,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
     fn parse_outlives_bounds(&mut self) -> Vec<ast::Lifetime<'src>> {
         let mut bounds = Vec::new();
 
-        while let Some(lt) = self.parse_lifetime() {
+        while let Some(lt) = self.consume_lifetime() {
             bounds.push(lt);
 
             if !self.consume(TokenKind::SinglePlus) {
@@ -780,9 +780,8 @@ impl<'src> super::Parser<'_, '_, 'src> {
         Ok(Some((bound_vars, start.to(self.prev_token().span))))
     }
 
-    /// Optionally parse a lifetime.
-    pub(super) fn parse_lifetime(&mut self) -> Option<ast::Lifetime<'src>> {
-        self.parse_ticked_ident(
+    pub(super) fn consume_lifetime(&mut self) -> Option<ast::Lifetime<'src>> {
+        self.consume_ticked_ident(
             |kind| {
                 matches!(kind, TokenKind::CommonIdent | TokenKind::Underscore | TokenKind::Static)
             },

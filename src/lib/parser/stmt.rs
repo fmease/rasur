@@ -107,6 +107,8 @@ impl<'src> super::Parser<'_, '_, 'src> {
                 TokenKind::Gca
                     | TokenKind::OffsetOf
                     | TokenKind::RawHandle
+                    | TokenKind::RescopeExtend
+                    | TokenKind::RescopeScope
                     | TokenKind::TypeAscribe
                     | TokenKind::UnwrapBinder
                     | TokenKind::WrapBinder
@@ -134,6 +136,7 @@ impl ast::ExprKind<'_> {
             | Self::Path(_)
             | Self::RawHandle(_)
             | Self::Repeat(..)
+            | Self::Rescope(..)
             | Self::Try(_)
             | Self::Tuple(_)
             | Self::UnsafeBinderCast(..)

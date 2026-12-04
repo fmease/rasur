@@ -392,7 +392,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
     ) -> Result<ast::ExprKind<'src>> {
         let start = self.token.span;
 
-        if let label @ Some(_) = self.parse_label() {
+        if let label @ Some(_) = self.consume_label() {
             self.parse(TokenKind::SingleColon)?;
 
             return match self.token.kind {
@@ -532,7 +532,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
             }
             TokenKind::Break => {
                 self.advance();
-                let label = self.parse_label();
+                let label = self.consume_label();
                 let expr = if (self.token.kind != TokenKind::OpenCurlyBracket
                     || s_policy == StructPolicy::Parse)
                     && self.begins_expr()
@@ -549,7 +549,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
             TokenKind::CharLit => return Ok(self.fin_parse_lit_expr(ast::LitKind::Char)),
             TokenKind::Continue => {
                 self.advance();
-                return Ok(ast::ExprKind::Continue(self.parse_label()));
+                return Ok(ast::ExprKind::Continue(self.consume_label()));
             }
             TokenKind::Do if self.matches(weak::Yeet, self.peek(1)) => {
                 self.advance();
@@ -657,6 +657,16 @@ impl<'src> super::Parser<'_, '_, 'src> {
                 let expr = self.parse_expr()?;
                 self.parse(TokenKind::CloseRoundBracket)?;
                 return Ok(ast::ExprKind::RawHandle(Box::new(expr)));
+            }
+            TokenKind::RescopeExtend => {
+                self.advance();
+                self.feature(Feature::internal_syntax, start);
+                return self.fin_parse_rescope(ast::RescopeKind::Extend);
+            }
+            TokenKind::RescopeScope => {
+                self.advance();
+                self.feature(Feature::internal_syntax, start);
+                return self.fin_parse_rescope(ast::RescopeKind::Scope);
             }
             TokenKind::Return => {
                 self.advance();
@@ -845,6 +855,15 @@ impl<'src> super::Parser<'_, '_, 'src> {
             if self.consume(TokenKind::Comma) { Some(Box::new(self.parse_ty()?)) } else { None };
         self.parse(TokenKind::CloseRoundBracket)?;
         Ok(ast::ExprKind::UnsafeBinderCast(kind, Box::new(expr), ty))
+    }
+
+    fn fin_parse_rescope(&mut self, kind: ast::RescopeKind) -> Result<ast::ExprKind<'src>> {
+        self.parse(TokenKind::OpenRoundBracket)?;
+        let label = self.parse_label()?;
+        self.parse(TokenKind::WideArrow)?;
+        let expr = self.parse_expr()?;
+        self.parse(TokenKind::CloseRoundBracket)?;
+        return Ok(ast::ExprKind::Rescope(kind, label, Box::new(expr)));
     }
 
     fn fin_parse_lit_expr(&mut self, kind: ast::LitKind) -> ast::ExprKind<'src> {
@@ -1094,13 +1113,16 @@ impl<'src> super::Parser<'_, '_, 'src> {
         }
     }
 
-    /// Optionally parse a label.
-    fn parse_label(&mut self) -> Option<ast::Label<'src>> {
-        self.parse_ticked_ident(
+    fn consume_label(&mut self) -> Option<ast::Label<'src>> {
+        self.consume_ticked_ident(
             |kind| matches!(kind, TokenKind::CommonIdent),
             ErrorKind::ReservedLabel,
         )
         .map(ast::Label)
+    }
+
+    fn parse_label(&mut self) -> Result<ast::Label<'src>> {
+        self.consume_label().ok_or_else(|| self.unexpected(self.token, frags![Fragment::Label]))
     }
 }
 

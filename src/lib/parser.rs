@@ -115,6 +115,7 @@ pub enum Fragment {
     GenericArg,
     GenericParam,
     Item,
+    Label,
     Lit,
     Pat,
     PathSegIdent,
