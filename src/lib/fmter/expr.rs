@@ -160,6 +160,17 @@ impl<'src> Fmt for (ast::ExprKind<'src>, Vec<ast::Attr<'src, ast::InnerAttrStyle
                 count.fmt(cx);
                 fmt!(cx, "]");
             }
+            ast::ExprKind::Rescope(kind, label, expr) => {
+                let name = match kind {
+                    ast::RescopeKind::Extend => "k#rescope_extend",
+                    ast::RescopeKind::Scope => "k#rescope_scope",
+                };
+                fmt!(cx, "{name}(");
+                label.fmt(cx);
+                fmt!(cx, " => ");
+                expr.fmt(cx);
+                fmt!(cx, ")");
+            }
             ast::ExprKind::Return(expr) => {
                 fmt!(cx, "return");
                 if let Some(expr) = expr {

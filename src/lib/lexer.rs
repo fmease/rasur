@@ -911,6 +911,8 @@ pub(crate) fn lex_keyword(source: &str, stropped: Stropped, edition: Edition) ->
         "pub" => TokenKind::Pub,
         "raw_handle" if stropped => TokenKind::RawHandle,
         "ref" => TokenKind::Ref,
+        "rescope_extend" if stropped => TokenKind::RescopeExtend,
+        "rescope_scope" if stropped => TokenKind::RescopeScope,
         "return" => TokenKind::Return,
         "self" => TokenKind::SelfLower,
         "static" => TokenKind::Static,

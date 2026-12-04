@@ -18,7 +18,6 @@ impl<'src> From<ExprKind<'src>> for Expr<'src> {
 #[derive(Debug)]
 pub enum ExprKind<'src> {
     Array(Vec<Expr<'src>>),
-    TypeAscribe(Box<Expr<'src>>, Box<Ty<'src>>),
     Await(Box<Expr<'src>>),
     Become(Box<Expr<'src>>),
     BinOp(BinOp, Box<Expr<'src>>, Box<Expr<'src>>),
@@ -45,14 +44,16 @@ pub enum ExprKind<'src> {
     Move(Box<Expr<'src>>),
     OffsetOf(Box<Ty<'src>>, Vec<Ident<'src>>),
     Path(Box<ExtPath<'src, ObligatorilyDisambiguatedGenericArgs>>),
-    RawHandle(Box<Expr<'src>>),
     Range(Option<Box<Expr<'src>>>, Option<Box<Expr<'src>>>, RangeExprKind),
+    RawHandle(Box<Expr<'src>>),
     Repeat(Box<Expr<'src>>, Box<Expr<'src>>),
+    Rescope(RescopeKind, Label<'src>, Box<Expr<'src>>),
     Return(Option<Box<Expr<'src>>>),
     SpecialBlock(SpecialBlockKind<'src>, Box<BlockExpr<'src>>),
     Struct(Box<StructExpr<'src>>),
     Try(Box<Expr<'src>>),
     Tuple(Vec<Expr<'src>>),
+    TypeAscribe(Box<Expr<'src>>, Box<Ty<'src>>),
     UnOp(UnOp, Box<Expr<'src>>),
     UnsafeBinderCast(UnsafeBinderCastKind, Box<Expr<'src>>, Option<Box<Ty<'src>>>),
     Use(Box<Expr<'src>>),
@@ -77,7 +78,6 @@ impl ExprKind<'_> {
                 CurlyBracketedMacroCallIsBoundary::No => false,
             },
             | Self::Array(_)
-            | Self::TypeAscribe(..)
             | Self::Await(_)
             | Self::Become(_)
             | Self::BinOp(..)
@@ -99,13 +99,15 @@ impl ExprKind<'_> {
             | Self::Move(_)
             | Self::OffsetOf(..)
             | Self::Path(_)
-            | Self::RawHandle(_)
             | Self::Range(..)
+            | Self::RawHandle(_)
             | Self::Repeat(..)
+            | Self::Rescope(..)
             | Self::Return(_)
             | Self::Struct(_)
             | Self::Try(_)
             | Self::Tuple(_)
+            | Self::TypeAscribe(..)
             | Self::UnOp(..)
             | Self::UnsafeBinderCast(..)
             | Self::Use(_)
@@ -362,6 +364,12 @@ pub enum RangeExprKind {
 pub enum UnsafeBinderCastKind {
     Wrap,
     Unwrap,
+}
+
+#[derive(Debug)]
+pub enum RescopeKind {
+    Extend,
+    Scope,
 }
 
 #[derive(Debug)]

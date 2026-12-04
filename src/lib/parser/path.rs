@@ -135,7 +135,7 @@ impl<'src> Parser<'_, '_, 'src> {
                 let mut arg = if this.begins_ty(0) {
                     let ty = this.parse_ty()?;
                     ast::AngleGenericArg::Ty(ty)
-                } else if let Some(lt) = this.parse_lifetime() {
+                } else if let Some(lt) = this.consume_lifetime() {
                     ast::AngleGenericArg::Lifetime(lt)
                 } else if this.begins_const_arg_unambiguously() {
                     let expr = this.parse_const_arg()?;

@@ -52,7 +52,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
         Some(ident)
     }
 
-    pub(super) fn parse_ticked_ident(
+    pub(super) fn consume_ticked_ident(
         &mut self,
         validate: fn(TokenKind) -> bool,
         error: ErrorKind,
@@ -179,7 +179,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
 
         let Some((kind, mut_, binder)) = self.probe(|this| {
             let (kind, mut_) = if this.consume(TokenKind::SingleAmpersand) {
-                let lt = this.parse_lifetime();
+                let lt = this.consume_lifetime();
                 let (kind, mut_) = this.parse_borrow_kind_and_mutability();
                 (ShorthandKind::Ref(lt, kind), mut_)
             } else {

@@ -121,6 +121,7 @@ impl ast::ExprKind<'_> {
             | Self::Path(_)
             | Self::RawHandle(_)
             | Self::Repeat(..)
+            | Self::Rescope(..)
             | Self::Try(_)
             | Self::Tuple(_)
             | Self::UnsafeBinderCast(..)
