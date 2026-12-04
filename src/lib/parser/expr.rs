@@ -1,6 +1,9 @@
 use super::{
-    Fragment, Result, TokenKind, TokenPrefix, frags, pat::OrPolicy, path::GenericArgsMode,
-    ty::PlusPolicy, weak,
+    Fragment, Result, TokenKind, TokenPrefix, frags,
+    pat::{GuardPolicy, OrPolicy},
+    path::GenericArgsMode,
+    ty::PlusPolicy,
+    weak,
 };
 use crate::{ast, edition::Edition, error::ErrorKind, feature::Feature, span::Span};
 use std::mem;
@@ -572,7 +575,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
             }
             TokenKind::Let if let LetPolicy::Parse(_) = l_policy => {
                 self.advance();
-                let pat = self.parse_pat(OrPolicy::Parse)?;
+                let pat = self.parse_pat(OrPolicy::Parse, GuardPolicy::Yield)?;
                 self.parse(TokenKind::SingleEquals)?;
                 let body = self.parse_expr_at_level(Level::AndRight, Policy { s: s_policy, .. })?;
                 return Ok(ast::ExprKind::Let(Box::new(ast::LetExpr { pat, body })));
@@ -886,7 +889,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
     ) -> Result<ast::ExprKind<'src>> {
         let params = self.fin_parse_delim_seq(TokenPrefix::Pipe, TokenKind::Comma, |this| {
             let attrs = this.parse_attrs(ast::AttrStyle::Outer)?;
-            let pat = this.parse_pat(OrPolicy::Yield)?;
+            let pat = this.parse_pat(OrPolicy::Yield, GuardPolicy::Yield)?;
             let ty = this.consume(TokenKind::SingleColon).then(|| this.parse_ty()).transpose()?;
 
             Ok(ast::ClosureParam { attrs, pat, ty })
@@ -923,7 +926,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
         } else {
             ast::Await::No
         };
-        let pat = self.parse_pat(OrPolicy::Parse)?;
+        let pat = self.parse_pat(OrPolicy::Parse, GuardPolicy::Parse)?;
         self.parse(TokenKind::In)?;
         let head = self.parse_expr_where(Policy { s: StructPolicy::Yield, .. })?;
         let body = self.parse_block_expr(AttrPolicy::Parse(attrs))?;
@@ -991,7 +994,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
         const SEPARATOR: TokenKind = TokenKind::Comma;
         while !self.consume(DELIMITER) {
             let attrs = self.parse_attrs(ast::AttrStyle::Outer)?;
-            let pat = self.parse_pat(OrPolicy::Parse)?;
+            let pat = self.parse_pat(OrPolicy::Parse, GuardPolicy::Yield)?;
             let guard = if self.consume(TokenKind::If) {
                 Some(self.parse_expr_where(Policy {
                     l: LetPolicy::Parse(LetAllowance::Unconditional),

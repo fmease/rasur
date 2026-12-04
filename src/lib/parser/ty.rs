@@ -2,7 +2,7 @@ use super::{
     Fragment, Result, TokenKind, TokenPrefix,
     common::{ConstFnParamPolicy, EmptyFnParamPatPolicy},
     frags,
-    pat::OrPolicy,
+    pat::{GuardPolicy, OrPolicy},
     path::PathMode,
     weak,
 };
@@ -799,7 +799,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
             self.advance();
             Ok(ast::TyPat { span, kind: ast::TyPatKind::NonNull })
         } else {
-            self.parse_pat(OrPolicy::Parse)?
+            self.parse_pat(OrPolicy::Parse, GuardPolicy::Yield)?
                 .to_ty_pat()
                 .map_err(|span| self.error(ErrorKind::InvalidTyPat, span))
         }

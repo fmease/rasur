@@ -5,8 +5,12 @@ impl<'src> super::Parser<'_, '_, 'src> {
     /// Parse a pattern.
     // FIXME: Experiment with turning ranges and negation back into true operators.
     //        Might not be feasible / worth it.
-    pub(super) fn parse_pat(&mut self, o_policy: OrPolicy) -> Result<ast::Pat<'src>> {
-        self.parse_pat_where(o_policy, NonLegacyRangePolicy::Parse, GuardPolicy::Yield)
+    pub(super) fn parse_pat(
+        &mut self,
+        o_policy: OrPolicy,
+        g_policy: GuardPolicy,
+    ) -> Result<ast::Pat<'src>> {
+        self.parse_pat_where(o_policy, NonLegacyRangePolicy::Parse, g_policy)
     }
 
     fn parse_pat_where(
@@ -204,7 +208,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
                 self.advance();
                 self.feature(Feature::internal_syntax, start);
                 self.parse(TokenKind::OpenRoundBracket)?;
-                let pat = self.parse_pat(OrPolicy::Parse)?;
+                let pat = self.parse_pat(OrPolicy::Parse, GuardPolicy::Parse)?;
                 self.parse(TokenKind::CloseRoundBracket)?;
                 return Ok(ast::PatKind::Deref(Box::new(pat)));
             }
@@ -459,7 +463,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
     ) -> Result<ast::PatKind<'src>> {
         let pat = self
             .consume(TokenKind::At)
-            .then(|| self.parse_pat(OrPolicy::Yield).map(Box::new))
+            .then(|| self.parse_pat(OrPolicy::Yield, GuardPolicy::Yield).map(Box::new))
             .transpose()?;
         Ok(ast::PatKind::Binding(Box::new(ast::BindingPat { mut_, by_ref, binder, pat })))
     }
@@ -498,7 +502,7 @@ enum NonLegacyRangePolicy {
 }
 
 #[derive(Clone, Copy)]
-enum GuardPolicy {
+pub(super) enum GuardPolicy {
     Parse,
     Yield,
 }

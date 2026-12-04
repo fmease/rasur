@@ -1,6 +1,6 @@
 use super::{
     Fragment, Result, TokenKind, frags,
-    pat::OrPolicy,
+    pat::{GuardPolicy, OrPolicy},
     weak::{self, Weak as _},
 };
 use crate::{
@@ -147,7 +147,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
                     && this.token.kind != TokenKind::TripleDot
                     || this.is_restricted_param_pat()
                 {
-                    let pat = this.parse_pat(OrPolicy::Yield)?;
+                    let pat = this.parse_pat(OrPolicy::Yield, GuardPolicy::Yield)?;
                     this.parse(TokenKind::SingleColon)?;
                     Some(pat)
                 } else {

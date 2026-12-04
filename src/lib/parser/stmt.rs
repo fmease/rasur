@@ -3,7 +3,7 @@ use super::{
     expr::{AttrPolicy, OpPolicy},
     frags,
     item::ItemCx,
-    pat::OrPolicy,
+    pat::{GuardPolicy, OrPolicy},
 };
 use crate::{ast, feature::Feature};
 
@@ -39,7 +39,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
             ast::Super::No
         };
         if self.consume(TokenKind::Let) {
-            let pat = self.parse_pat(OrPolicy::Yield)?;
+            let pat = self.parse_pat(OrPolicy::Yield, GuardPolicy::Yield)?;
             let ty = self.consume(TokenKind::SingleColon).then(|| self.parse_ty()).transpose()?;
             let body = if self.consume(TokenKind::SingleEquals) {
                 let consequent = self.parse_expr()?;

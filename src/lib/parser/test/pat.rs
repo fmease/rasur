@@ -535,34 +535,14 @@ fn ranges_and_rest() {
 
 #[test]
 fn guards() {
-    // Guards aren't allowed at the top-level.
     t!(
         parse_pat,
         Rust2015,
         "0 if true",
-        Err([Error {
-            kind: ErrorKind::UnexpectedToken(
-                TokenKind::If,
-                [Fragment::Token(TokenKind::EndOfInput)],
-            ),
-            ..
-        }])
-    );
-
-    t!(
-        parse_pat,
-        Rust2015,
-        "(0 if true)",
         Ok(ast::Pat {
-            kind: ast::PatKind::Grouped(
-                _,
-                ast::Pat {
-                    kind: ast::PatKind::Guarded(
-                        ast::Pat { kind: ast::PatKind::Lit(..), .. },
-                        ast::Expr { kind: ast::ExprKind::Lit(..), .. }
-                    ),
-                    ..
-                }
+            kind: ast::PatKind::Guarded(
+                ast::Pat { kind: ast::PatKind::Lit(..), .. },
+                ast::Expr { kind: ast::ExprKind::Lit(..), .. }
             ),
             ..
         })
@@ -571,17 +551,11 @@ fn guards() {
     t!(
         parse_pat,
         Rust2015,
-        "(x if true)",
+        "x if true",
         Ok(ast::Pat {
-            kind: ast::PatKind::Grouped(
-                _,
-                ast::Pat {
-                    kind: ast::PatKind::Guarded(
-                        ast::Pat { kind: ast::PatKind::Binding(..), .. },
-                        ast::Expr { kind: ast::ExprKind::Lit(..), .. }
-                    ),
-                    ..
-                }
+            kind: ast::PatKind::Guarded(
+                ast::Pat { kind: ast::PatKind::Binding(..), .. },
+                ast::Expr { kind: ast::ExprKind::Lit(..), .. }
             ),
             ..
         })
@@ -591,9 +565,12 @@ fn guards() {
     t!(
         parse_pat,
         Rust2015,
-        "(0 if true if true)",
+        "0 if true if true",
         Err([Error {
-            kind: ErrorKind::UnexpectedToken(TokenKind::If, [Fragment::Token(TokenKind::Comma)]),
+            kind: ErrorKind::UnexpectedToken(
+                TokenKind::If,
+                [Fragment::Token(TokenKind::EndOfInput)]
+            ),
             ..
         }])
     );
@@ -604,23 +581,14 @@ fn guards() {
     t!(
         parse_pat,
         Rust2015,
-        "(&0 if true)",
+        "&0 if true",
         Ok(ast::Pat {
-            kind: ast::PatKind::Grouped(
-                _,
+            kind: ast::PatKind::Guarded(
                 ast::Pat {
-                    kind: ast::PatKind::Guarded(
-                        ast::Pat {
-                            kind: ast::PatKind::Borrow(
-                                ..,
-                                ast::Pat { kind: ast::PatKind::Lit(..), .. }
-                            ),
-                            ..
-                        },
-                        _
-                    ),
+                    kind: ast::PatKind::Borrow(.., ast::Pat { kind: ast::PatKind::Lit(..), .. }),
                     ..
-                }
+                },
+                _
             ),
             ..
         })
@@ -630,20 +598,14 @@ fn guards() {
     t!(
         parse_pat,
         Rust2015,
-        "(..1 if true)",
+        "..1 if true",
         Ok(ast::Pat {
-            kind: ast::PatKind::Grouped(
-                _,
+            kind: ast::PatKind::Guarded(
                 ast::Pat {
-                    kind: ast::PatKind::Guarded(
-                        ast::Pat {
-                            kind: ast::PatKind::Range(None, Some(ast::RangePatBound::Lit(..)), _),
-                            ..
-                        },
-                        _
-                    ),
+                    kind: ast::PatKind::Range(None, Some(ast::RangePatBound::Lit(..)), _),
                     ..
-                }
+                },
+                _
             ),
             ..
         })
@@ -652,21 +614,26 @@ fn guards() {
     t!(
         parse_pat,
         Rust2015,
-        "(0.. if true)",
+        "0.. if true",
         Ok(ast::Pat {
-            kind: ast::PatKind::Grouped(
-                _,
+            kind: ast::PatKind::Guarded(
                 ast::Pat {
-                    kind: ast::PatKind::Guarded(
-                        ast::Pat {
-                            kind: ast::PatKind::Range(Some(ast::RangePatBound::Lit(..)), None, _),
-                            ..
-                        },
-                        _
-                    ),
+                    kind: ast::PatKind::Range(Some(ast::RangePatBound::Lit(..)), None, _),
                     ..
-                }
+                },
+                _
             ),
+            ..
+        })
+    );
+
+    // issue: <https://github.com/fmease/rasur/issues/45>
+    t!(
+        parse_pat,
+        Rust2021,
+        "k#deref(_ if _)",
+        Ok(ast::Pat {
+            kind: ast::PatKind::Deref(ast::Pat { kind: ast::PatKind::Guarded(..), .. }),
             ..
         })
     );

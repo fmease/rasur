@@ -1412,6 +1412,74 @@ fn higher_postfix_op_after_cast() {
     );
 }
 
+#[test]
+fn guards() {
+    t!(
+        parse_expr,
+        Rust2015,
+        "match _ { (_ if _) => _ }",
+        Ok(ast::Expr {
+            kind: ast::ExprKind::Match(ast::MatchExpr {
+                arms: [ast::MatchArm {
+                    pat: ast::Pat {
+                        kind: ast::PatKind::Grouped(
+                            _,
+                            ast::Pat { kind: ast::PatKind::Guarded(..), .. }
+                        ),
+                        ..
+                    },
+                    guard: None,
+                    ..
+                }],
+                ..
+            }),
+            ..
+        })
+    );
+
+    t!(
+        parse_expr,
+        Rust2015,
+        "match _ { _ if _ => _ }",
+        Ok(ast::Expr {
+            kind: ast::ExprKind::Match(ast::MatchExpr {
+                arms: [ast::MatchArm {
+                    pat: ast::Pat { kind: ast::PatKind::Wildcard, .. },
+                    guard: Some(ast::Expr { kind: ast::ExprKind::Wildcard, .. }),
+                    ..
+                }],
+                ..
+            }),
+            ..
+        })
+    );
+
+    t!(
+        parse_expr,
+        Rust2015,
+        "match _ { _ if _ if _ => _ }",
+        Err([Error {
+            kind: ErrorKind::UnexpectedToken(TokenKind::If, [Fragment::Token(TokenKind::Comma)]),
+            ..
+        }])
+    );
+
+    // issue: <https://github.com/fmease/rasur/issues/45>
+    t!(
+        parse_expr,
+        Rust2015,
+        "for _ if _ in _ {}",
+        Ok(ast::Expr {
+            kind: ast::ExprKind::ForLoop(ast::ForLoopExpr {
+                pat: ast::Pat { kind: ast::PatKind::Guarded(..), .. },
+                head: ast::Expr { kind: ast::ExprKind::Wildcard, .. },
+                ..
+            }),
+            ..
+        })
+    );
+}
+
 // Distinguishing between items and exprs (in stmt ctxts) is quite involved since
 // they share quite a number of prefixes / modifier combinations.
 #[test]

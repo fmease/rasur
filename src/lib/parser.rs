@@ -61,7 +61,9 @@ pub fn parse_pat<'sto, 'src>(
     edition: Edition,
     store: &'sto Store,
 ) -> Result<ast::Pat<'src>> {
-    parse_node(tokens, source, edition, store, |p| p.parse_pat(pat::OrPolicy::Parse))
+    parse_node(tokens, source, edition, store, |p| {
+        p.parse_pat(pat::OrPolicy::Parse, pat::GuardPolicy::Parse)
+    })
 }
 
 pub fn parse_stmt<'sto, 'src>(
