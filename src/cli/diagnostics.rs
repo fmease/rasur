@@ -187,6 +187,7 @@ impl ToDiagStr for Fragment {
             Self::Term => "type or const argument",
             Self::Token(token) => return token.to_diag_str(()),
             Self::Ty => "type",
+            Self::WeakKeyword(src) => return format!("`{src}`").into(),
         }
         .into()
     }

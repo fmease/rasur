@@ -694,6 +694,23 @@ fn fn_ptr_tys() {
 }
 
 #[test]
+fn weak_keyword_expected() {
+    // We used to crash on the `,` because for the longest time we never ever "expected" a weak
+    // keyword (here: `is`), we only ever "consumed" them, so `<W: Weak> <W as TokenCategory>::
+    // fragment` used to be `unimplemented!()`.
+
+    t!(
+        parse_ty,
+        Rust2021,
+        "k#pattern_type(i32, _)",
+        Err([Error {
+            kind: ErrorKind::UnexpectedToken(TokenKind::Comma, [Fragment::WeakKeyword("is")]),
+            ..
+        }])
+    );
+}
+
+#[test]
 fn ty_modifiers() {
     t!(
         parse_ty,

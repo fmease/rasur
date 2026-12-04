@@ -121,6 +121,8 @@ pub enum Fragment {
     Term,
     Token(TokenKind),
     Ty,
+    // FIXME: Yuck!
+    WeakKeyword(&'static str),
 }
 
 impl From<TokenKind> for Fragment {

@@ -241,8 +241,7 @@ impl<W: weak::Weak> TokenCategory for W {
     }
 
     fn fragment(self) -> Fragment {
-        // FIXME: Ideally, we'd just disable this method
-        unimplemented!()
+        Fragment::WeakKeyword(W::STR)
     }
 }
 
