@@ -39,6 +39,7 @@ pub enum ItemKind<'src> {
     TraitAlias(Box<TraitAliasItem<'src>>),
     TyAlias(Box<TyAliasItem<'src>>),
     Union(Box<UnionItem<'src>>),
+    UnsafeBlock(Box<UnsafeBlockItem<'src>>),
     Use(Box<UseItem<'src>>),
 }
 
@@ -54,6 +55,11 @@ pub struct ConstItem<'src> {
 #[derive(Debug)]
 pub struct ConstBlockItem<'src> {
     pub body: BlockExpr<'src>,
+}
+
+#[derive(Debug)]
+pub struct UnsafeBlockItem<'src> {
+    pub items: Vec<Item<'src>>,
 }
 
 #[derive(Debug)]

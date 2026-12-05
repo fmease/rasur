@@ -81,6 +81,8 @@ features! {
     try_blocks_heterogeneous #149488,
     unnamed_enum_variants #156628,
     unsafe_binders #130516,
+    // FIXME: Placeholder.
+    unsafe_block_items,
     unsafe_fields #132922,
     where_clause_attrs #115590,
     yeet_expr #96373,

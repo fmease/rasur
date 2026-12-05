@@ -26,24 +26,25 @@ impl Fmt for ast::Item<'_> {
 impl Fmt for (ast::ItemKind<'_>, Vec<ast::Attr<'_, ast::InnerAttrStyle>>) {
     fn fmt(self, cx: &mut Cx<'_>) {
         // FIXME: Assert inner attrs is empty for most item kinds.
-        let (item, attrs) = self;
+        let (item, inner_attrs) = self;
 
         match item {
             ast::ItemKind::Const(item) => item.fmt(cx),
             ast::ItemKind::ConstBlock(item) => item.fmt(cx),
             ast::ItemKind::Delegation(item) => item.fmt(cx),
             ast::ItemKind::Enum(item) => item.fmt(cx),
-            ast::ItemKind::ExternBlock(item) => (*item, attrs).fmt(cx),
+            ast::ItemKind::ExternBlock(item) => (*item, inner_attrs).fmt(cx),
             ast::ItemKind::ExternCrate(item) => item.fmt(cx),
-            ast::ItemKind::Fn(item) => (*item, attrs).fmt(cx),
-            ast::ItemKind::Impl(item) => (*item, attrs).fmt(cx),
-            ast::ItemKind::Mod(item) => (*item, attrs).fmt(cx),
+            ast::ItemKind::Fn(item) => (*item, inner_attrs).fmt(cx),
+            ast::ItemKind::Impl(item) => (*item, inner_attrs).fmt(cx),
+            ast::ItemKind::Mod(item) => (*item, inner_attrs).fmt(cx),
             ast::ItemKind::Static(item) => item.fmt(cx),
             ast::ItemKind::Struct(item) => item.fmt(cx),
-            ast::ItemKind::Trait(item) => (*item, attrs).fmt(cx),
+            ast::ItemKind::Trait(item) => (*item, inner_attrs).fmt(cx),
             ast::ItemKind::TraitAlias(item) => item.fmt(cx),
             ast::ItemKind::TyAlias(item) => item.fmt(cx),
             ast::ItemKind::Union(item) => item.fmt(cx),
+            ast::ItemKind::UnsafeBlock(item) => item.fmt(cx),
             ast::ItemKind::Use(item) => item.fmt(cx),
             ast::ItemKind::MacroDef(item) => item.fmt(cx),
             ast::ItemKind::MacroCall(call) => {
@@ -461,7 +462,7 @@ impl Fmt for ast::Contract<'_> {
 
 impl Fmt for (ast::ImplItem<'_>, Vec<ast::Attr<'_, ast::InnerAttrStyle>>) {
     fn fmt(self, cx: &mut Cx<'_>) {
-        let (item, attrs) = self;
+        let (item, inner_attrs) = self;
         let ast::ImplItem { generics, const_, trait_ref, self_ty, body } = item;
 
         if let Some(ast::ImplTraitRef { override_policy, safety: _, polarity: _, path: _ }) =
@@ -500,7 +501,7 @@ impl Fmt for (ast::ImplItem<'_>, Vec<ast::Attr<'_, ast::InnerAttrStyle>>) {
         }
         self_ty.fmt(cx);
         generics.preds.fmt(cx);
-        (body, attrs).fmt(cx);
+        (body, inner_attrs).fmt(cx);
     }
 }
 
@@ -515,15 +516,15 @@ impl Fmt for ast::ImplSelfTy<'_> {
 
 impl Fmt for (ast::ImplBody<'_>, Vec<ast::Attr<'_, ast::InnerAttrStyle>>) {
     fn fmt(self, cx: &mut Cx<'_>) {
-        let (body, attrs) = self;
+        let (body, inner_attrs) = self;
 
         match body {
             ast::ImplBody::Normal(items) => {
                 fmt!(cx, " ");
-                Cluster { attrs, nodes: items }.fmt(cx);
+                Cluster { attrs: inner_attrs, nodes: items }.fmt(cx);
             }
             ast::ImplBody::Delegated(block) => {
-                debug_assert!(attrs.is_empty());
+                debug_assert!(inner_attrs.is_empty());
 
                 if let Some(block) = block {
                     fmt!(cx, " ");
@@ -598,7 +599,7 @@ impl Fmt for ast::StructItem<'_> {
 
 impl Fmt for (ast::TraitItem<'_>, Vec<ast::Attr<'_, ast::InnerAttrStyle>>) {
     fn fmt(self, cx: &mut Cx<'_>) {
-        let (item, attrs) = self;
+        let (item, inner_attrs) = self;
         let ast::TraitItem { modifiers, binder, generics, bounds, body } = item;
 
         modifiers.trailing_space().fmt(cx);
@@ -613,7 +614,7 @@ impl Fmt for (ast::TraitItem<'_>, Vec<ast::Attr<'_, ast::InnerAttrStyle>>) {
         }
         generics.preds.fmt(cx);
         fmt!(cx, " ");
-        Cluster { attrs, nodes: body }.fmt(cx);
+        Cluster { attrs: inner_attrs, nodes: body }.fmt(cx);
     }
 }
 
@@ -683,6 +684,15 @@ impl Fmt for ast::UnionItem<'_> {
         binder.fmt(cx);
         generics.fmt(cx);
         fields.fmt(cx);
+    }
+}
+
+impl Fmt for ast::UnsafeBlockItem<'_> {
+    fn fmt(self, cx: &mut Cx<'_>) {
+        let Self { items } = self;
+
+        fmt!(cx, "unsafe ");
+        Cluster { attrs: Vec::new(), nodes: items }.fmt(cx);
     }
 }
 

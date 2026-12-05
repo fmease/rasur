@@ -101,7 +101,11 @@ impl<'src> Parser<'_, '_, 'src> {
         let store = Store::sealed();
         for (qualifier, token) in self.snapshot(&store).parse_item_qualifiers() {
             match qualifier {
-                Qualifier::Async | Qualifier::Const(_) | Qualifier::Gen(_) | Qualifier::Static => {}
+                Qualifier::Async
+                | Qualifier::Const(_)
+                | Qualifier::Gen(_)
+                | Qualifier::Static
+                | Qualifier::Unsafe(_) => {}
                 _ => return true,
             }
 
@@ -185,7 +189,8 @@ impl<'src> Parser<'_, '_, 'src> {
             [] => {}
             [Qualifier::Const(span)] if self.consume(TokenKind::OpenCurlyBracket) => {
                 self.feature(Feature::const_block_items, *span);
-                return self.fin_parse_const_block_item();
+                let body = self.fin_parse_block_expr(AttrPolicy::Reject)?;
+                return Ok(ast::ItemKind::ConstBlock(Box::new(ast::ConstBlockItem { body })));
             }
             [Qualifier::Const(_)] => {
                 return self.fin_parse_const_item(override_policy);
@@ -197,6 +202,11 @@ impl<'src> Parser<'_, '_, 'src> {
             [Qualifier::Reuse(span)] => {
                 self.feature(Feature::fn_delegation, *span);
                 return self.fin_parse_delegation_item();
+            }
+            [Qualifier::Unsafe(span)] if self.consume(TokenKind::OpenCurlyBracket) => {
+                self.feature(Feature::unsafe_block_items, *span);
+                let items = self.parse_items(ItemCx::Boring, TokenKind::CloseCurlyBracket)?;
+                return Ok(ast::ItemKind::UnsafeBlock(Box::new(ast::UnsafeBlockItem { items })));
             }
             [qualifiers @ .., Qualifier::Mod] => {
                 let (safety, qualifiers) = Qualifier::strip_unsafe(qualifiers);
@@ -414,9 +424,7 @@ impl<'src> Parser<'_, '_, 'src> {
                 TokenKind::Mod => Qualifier::Mod,
                 TokenKind::Static => Qualifier::Static,
                 TokenKind::Trait => Qualifier::Trait,
-                TokenKind::Unsafe if self.peek(1).kind != TokenKind::OpenCurlyBracket => {
-                    Qualifier::Unsafe(self.token.span)
-                }
+                TokenKind::Unsafe => Qualifier::Unsafe(self.token.span),
                 _ => return,
             };
             is_empty = false;
@@ -456,13 +464,6 @@ impl<'src> Parser<'_, '_, 'src> {
             ty,
             body,
         })))
-    }
-
-    /// Finish parsing a const block item assuming the leading `const {` has been parsed already.
-    fn fin_parse_const_block_item(&mut self) -> Result<ast::ItemKind<'src>> {
-        let body = self.fin_parse_block_expr(AttrPolicy::Reject)?;
-
-        Ok(ast::ItemKind::ConstBlock(Box::new(ast::ConstBlockItem { body })))
     }
 
     /// Finish parsing an enumeration item assuming the leading `enum` has been parsed already.
@@ -1230,6 +1231,7 @@ impl ast::ItemKind<'_> {
             | Self::TraitAlias(_)
             | Self::TyAlias(_)
             | Self::Union(_)
+            | Self::UnsafeBlock(_)
             | Self::Use(_) => true,
             // NOTE: rustc actually accepts `pub const {}` unless it's in a body (`fn f() { pub const {} }`).
             //       I don't want to further parametrize fn `parse_item` or this function. So I'll just ban it outright.
@@ -1258,6 +1260,7 @@ impl ast::ItemKind<'_> {
             | Self::Trait(_)
             | Self::TraitAlias(_)
             | Self::Union(_)
+            | Self::UnsafeBlock(_)
             | Self::Use(_) => false,
         }
     }
