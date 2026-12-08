@@ -32,7 +32,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
         }
 
         let super_ = if self.token.kind == TokenKind::Super && self.peek(1).kind == TokenKind::Let {
-            self.feature(Feature::super_let, self.token.span);
+            self.store.feature(Feature::super_let, self.token.span);
             self.advance();
             ast::Super::Yes
         } else {

@@ -91,7 +91,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
     fn as_infix_or_postfix_pat_op(&self, o_policy: OrPolicy, g_policy: GuardPolicy) -> Option<Op> {
         Some(match self.token.kind {
             TokenKind::If if let GuardPolicy::Parse = g_policy => {
-                self.feature(Feature::guard_patterns, self.token.span);
+                self.store.feature(Feature::guard_patterns, self.token.span);
                 Op::Guard
             }
             TokenKind::SinglePipe if let OrPolicy::Parse = o_policy => Op::Or,
@@ -110,6 +110,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
         match op {
             Op::Guard => {
                 let guard = self.parse_expr()?;
+                self.feature_potentially_ambiguous_expr_attrs(&guard);
                 Ok(ast::PatKind::Guarded(Box::new(left), Box::new(guard)))
             }
             Op::Or => {
@@ -206,7 +207,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
         match self.token.kind {
             TokenKind::Deref => {
                 self.advance();
-                self.feature(Feature::internal_syntax, start);
+                self.store.feature(Feature::internal_syntax, start);
                 self.parse(TokenKind::OpenRoundBracket)?;
                 let pat = self.parse_pat(OrPolicy::Parse, GuardPolicy::Parse)?;
                 self.parse(TokenKind::CloseRoundBracket)?;
@@ -258,7 +259,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
                 return Ok(ast::PatKind::Slice(elems));
             }
             TokenKind::SingleBang => {
-                self.feature(Feature::never_patterns, self.token.span);
+                self.store.feature(Feature::never_patterns, self.token.span);
                 self.advance();
                 return Ok(ast::PatKind::Never);
             }
@@ -290,7 +291,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
                 TokenKind::OpenCurlyBracket => {
                     if path.ext.is_some() {
                         let span = start.to(self.prev_token().span);
-                        self.feature(Feature::more_qualified_paths, span);
+                        self.store.feature(Feature::more_qualified_paths, span);
                     }
 
                     self.advance();
@@ -482,7 +483,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
         if let ast::Mut::Yes = mut_
             && let ast::ByRef::Yes(..) = by_ref
         {
-            self.feature(Feature::mut_ref, start);
+            self.store.feature(Feature::mut_ref, start);
         }
 
         (mut_, by_ref)

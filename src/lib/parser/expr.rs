@@ -5,7 +5,13 @@ use super::{
     ty::PlusPolicy,
     weak,
 };
-use crate::{ast, edition::Edition, error::ErrorKind, feature::Feature, span::Span};
+use crate::{
+    ast,
+    edition::Edition,
+    error::ErrorKind,
+    feature::{Feature, Protected},
+    span::Span,
+};
 use std::mem;
 
 impl<'src> super::Parser<'_, '_, 'src> {
@@ -184,6 +190,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
             Op::UnOp(op) => {
                 let right =
                     self.parse_expr_at_level(right_level, Policy { s: s_policy, o: o_policy, .. })?;
+                self.feature_potentially_ambiguous_expr_attrs(&right);
 
                 Ok(ast::Expr { attrs, kind: ast::ExprKind::UnOp(op, Box::new(right)) })
             }
@@ -203,6 +210,14 @@ impl<'src> super::Parser<'_, '_, 'src> {
 
         match op {
             Op::BinOp(op) => {
+                self.feature_potentially_ambiguous_expr_attrs_where(
+                    &left,
+                    match op {
+                        ast::BinOp::Assign => Protected::No,
+                        _ => Protected::Yes,
+                    },
+                );
+
                 let l_policy = match op {
                     ast::BinOp::And => l_policy,
                     _ => LetPolicy::YieldOrReject,
@@ -212,6 +227,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
                     right_level.unwrap(),
                     Policy { s: s_policy, l: l_policy, .. },
                 )?;
+                self.feature_potentially_ambiguous_expr_attrs(&right);
 
                 Ok(ast::ExprKind::BinOp(op, Box::new(left), Box::new(right)).into())
             }
@@ -221,6 +237,8 @@ impl<'src> super::Parser<'_, '_, 'src> {
                 Ok(ast::Expr { attrs, kind: ast::ExprKind::Call(Box::new(left), args) })
             }
             Op::Cast => {
+                self.feature_potentially_ambiguous_expr_attrs_where(&left, Protected::No);
+
                 let ty = self.parse_ty_where(PlusPolicy::Yield)?;
                 Ok(ast::ExprKind::Cast(Box::new(left), Box::new(ty)).into())
             }
@@ -258,19 +276,19 @@ impl<'src> super::Parser<'_, '_, 'src> {
             }
             TokenKind::CommonIdent => false,
             TokenKind::Match => {
-                self.feature(Feature::postfix_match, self.token.span);
+                self.store.feature(Feature::postfix_match, self.token.span);
                 self.advance();
                 let kind = self.fin_parse_match_expr(left, ast::MatchKind::Postfix, &mut attrs)?;
                 return Ok(ast::Expr { attrs, kind });
             }
             TokenKind::NumLit => true,
             TokenKind::Use => {
-                self.feature(Feature::ergonomic_clones, self.token.span);
+                self.store.feature(Feature::ergonomic_clones, self.token.span);
                 self.advance();
                 return Ok(ast::Expr { attrs, kind: ast::ExprKind::Use(Box::new(left)) });
             }
             TokenKind::Yield => {
-                self.feature(Feature::yield_expr, self.token.span);
+                self.store.feature(Feature::yield_expr, self.token.span);
                 self.advance();
                 let kind = ast::ExprKind::Yield(ast::YieldExpr::Postfix(Box::new(left)));
                 return Ok(ast::Expr { attrs, kind });
@@ -340,6 +358,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
         let (kind, mut_) = self.parse_borrow_kind_and_mutability();
         let expr =
             self.parse_expr_at_level(right_level, Policy { s: s_policy, o: o_policy, .. })?;
+        self.feature_potentially_ambiguous_expr_attrs(&expr);
 
         Ok(ast::Expr { attrs, kind: ast::ExprKind::Borrow(kind, mut_, Box::new(expr)) })
     }
@@ -353,9 +372,9 @@ impl<'src> super::Parser<'_, '_, 'src> {
         o_policy: OpPolicy,
         attrs: Vec<ast::Attr<'src>>,
     ) -> Result<ast::Expr<'src>> {
-        if left.is_none()
-            && let Some(attr) = attrs.first()
-        {
+        if let Some(left) = &left {
+            self.feature_potentially_ambiguous_expr_attrs(left)
+        } else if let Some(attr) = attrs.first() {
             let span = attr.span.to(attrs.last().unwrap().span);
             self.error(ErrorKind::ForbiddenOuterAttrs, span);
         }
@@ -365,7 +384,10 @@ impl<'src> super::Parser<'_, '_, 'src> {
                 // NB: Indeed, we plain out ignore the level here.
                 && self.begins_expr()
         {
-            Some(self.parse_expr_at_level(right_level, Policy { s: s_policy, o: o_policy, .. })?)
+            let right =
+                self.parse_expr_at_level(right_level, Policy { s: s_policy, o: o_policy, .. })?;
+            self.feature_potentially_ambiguous_expr_attrs(&right);
+            Some(right)
         } else {
             None
         };
@@ -454,7 +476,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
                         (Some(ast::SpecialBlockKind::Const), qualifiers)
                     }
                     [qualifiers @ .., Qualifier::Try(span, ty)] => {
-                        self.feature(
+                        self.store.feature(
                             if ty.is_some() {
                                 Feature::try_blocks_heterogeneous
                             } else {
@@ -483,21 +505,21 @@ impl<'src> super::Parser<'_, '_, 'src> {
 
                 let (bound_vars, mut qualifiers) = match qualifiers {
                     [Qualifier::ForBinder(span, bound_vars), qualifiers @ ..] => {
-                        self.feature(Feature::closure_lifetime_binder, *span);
+                        self.store.feature(Feature::closure_lifetime_binder, *span);
                         (mem::take(bound_vars), &*qualifiers)
                     }
                     _ => (Vec::new(), &*qualifiers),
                 };
                 (modifiers.const_, qualifiers) = match qualifiers {
                     [Qualifier::Const(span), qualifiers @ ..] => {
-                        self.feature(Feature::const_closures, *span);
+                        self.store.feature(Feature::const_closures, *span);
                         (ast::Const::Yes, qualifiers)
                     }
                     _ => (ast::Const::No, qualifiers),
                 };
                 (modifiers.static_, qualifiers) = match qualifiers {
                     [Qualifier::Static(span), qualifiers @ ..] => {
-                        self.feature(Feature::coroutines, *span);
+                        self.store.feature(Feature::coroutines, *span);
                         (ast::Static::Yes, qualifiers)
                     }
                     _ => (ast::Static::No, qualifiers),
@@ -512,7 +534,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
                 return self.fin_parse_closure_expr(bound_vars, modifiers, s_policy);
             }
             [Qualifier::Move(span)] => {
-                self.feature(Feature::move_expr, *span);
+                self.store.feature(Feature::move_expr, *span);
                 self.parse(TokenKind::OpenRoundBracket)?;
                 let expr = self.parse_expr()?;
                 self.parse(TokenKind::CloseRoundBracket)?;
@@ -526,7 +548,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
 
         match self.token.kind {
             TokenKind::Become => {
-                self.feature(Feature::explicit_tail_calls, start);
+                self.store.feature(Feature::explicit_tail_calls, start);
                 self.advance();
                 return Ok(ast::ExprKind::Become(Box::new(self.parse_expr()?)));
             }
@@ -553,7 +575,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
             }
             TokenKind::Do if self.matches(weak::Yeet, self.peek(1)) => {
                 self.advance();
-                self.feature(Feature::yeet_expr, start.to(self.token.span));
+                self.store.feature(Feature::yeet_expr, start.to(self.token.span));
                 self.advance();
                 let expr =
                     self.begins_expr().then(|| self.parse_expr().map(Box::new)).transpose()?;
@@ -565,7 +587,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
                 return self.fin_parse_for_loop_expr(None, attrs);
             }
             TokenKind::Gca => {
-                self.feature(Feature::internal_syntax, start);
+                self.store.feature(Feature::internal_syntax, start);
                 self.advance();
                 self.parse(TokenKind::OpenRoundBracket)?;
                 let expr = self.parse_expr()?;
@@ -581,6 +603,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
                 let pat = self.parse_pat(OrPolicy::Parse, GuardPolicy::Yield)?;
                 self.parse(TokenKind::SingleEquals)?;
                 let body = self.parse_expr_at_level(Level::AndRight, Policy { s: s_policy, .. })?;
+                self.feature_potentially_ambiguous_expr_attrs(&body);
                 return Ok(ast::ExprKind::Let(Box::new(ast::LetExpr { pat, body })));
             }
             TokenKind::Loop => {
@@ -595,7 +618,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
             TokenKind::NumLit => return Ok(self.fin_parse_lit_expr(ast::LitKind::Num)),
             TokenKind::OffsetOf => {
                 self.advance();
-                self.feature(Feature::internal_syntax, start);
+                self.store.feature(Feature::internal_syntax, start);
                 self.parse(TokenKind::OpenRoundBracket)?;
                 let ty = self.parse_ty()?;
                 self.parse(TokenKind::Comma)?;
@@ -652,7 +675,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
             }
             TokenKind::RawHandle => {
                 self.advance();
-                self.feature(Feature::internal_syntax, start);
+                self.store.feature(Feature::internal_syntax, start);
                 self.parse(TokenKind::OpenRoundBracket)?;
                 let expr = self.parse_expr()?;
                 self.parse(TokenKind::CloseRoundBracket)?;
@@ -660,12 +683,12 @@ impl<'src> super::Parser<'_, '_, 'src> {
             }
             TokenKind::RescopeExtend => {
                 self.advance();
-                self.feature(Feature::internal_syntax, start);
+                self.store.feature(Feature::internal_syntax, start);
                 return self.fin_parse_rescope(ast::RescopeKind::Extend);
             }
             TokenKind::RescopeScope => {
                 self.advance();
-                self.feature(Feature::internal_syntax, start);
+                self.store.feature(Feature::internal_syntax, start);
                 return self.fin_parse_rescope(ast::RescopeKind::Scope);
             }
             TokenKind::Return => {
@@ -680,7 +703,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
             TokenKind::True => return Ok(self.fin_parse_lit_expr(ast::LitKind::Bool)),
             TokenKind::TypeAscribe => {
                 self.advance();
-                self.feature(Feature::internal_syntax, start);
+                self.store.feature(Feature::internal_syntax, start);
                 self.parse(TokenKind::OpenRoundBracket)?;
                 let expr = self.parse_expr()?;
                 self.parse(TokenKind::Comma)?;
@@ -694,12 +717,12 @@ impl<'src> super::Parser<'_, '_, 'src> {
             }
             TokenKind::UnwrapBinder => {
                 self.advance();
-                self.feature(Feature::internal_syntax, start);
+                self.store.feature(Feature::internal_syntax, start);
                 return self.fin_parse_unsafe_binder_cast(ast::UnsafeBinderCastKind::Unwrap);
             }
             TokenKind::ViewProjection => {
                 self.advance();
-                self.feature(Feature::internal_syntax, start);
+                self.store.feature(Feature::internal_syntax, start);
                 self.parse(TokenKind::OpenRoundBracket)?;
                 // NOTE: I find this grammar quite questionable but it's internal so it's whatever.
                 let expr = self.parse_path_start_expr(start, s_policy)?;
@@ -716,12 +739,12 @@ impl<'src> super::Parser<'_, '_, 'src> {
             }
             TokenKind::WrapBinder => {
                 self.advance();
-                self.feature(Feature::internal_syntax, start);
+                self.store.feature(Feature::internal_syntax, start);
                 return self.fin_parse_unsafe_binder_cast(ast::UnsafeBinderCastKind::Wrap);
             }
             TokenKind::Yield => {
                 self.advance();
-                self.feature(Feature::yield_expr, start);
+                self.store.feature(Feature::yield_expr, start);
                 let expr =
                     self.begins_expr().then(|| self.parse_expr().map(Box::new)).transpose()?;
                 return Ok(ast::ExprKind::Yield(ast::YieldExpr::Prefix(expr)));
@@ -816,7 +839,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
             TokenKind::OpenCurlyBracket if let StructPolicy::Parse = s_policy => {
                 if path.ext.is_some() {
                     let span = start.to(self.prev_token().span);
-                    self.feature(Feature::more_qualified_paths, span);
+                    self.store.feature(Feature::more_qualified_paths, span);
                 }
 
                 self.advance();
@@ -958,7 +981,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
         let await_ = if let span = self.token.span
             && self.consume(TokenKind::Await)
         {
-            self.feature(Feature::async_for_loop, span);
+            self.store.feature(Feature::async_for_loop, span);
             ast::Await::Yes
         } else {
             ast::Await::No
@@ -1033,10 +1056,10 @@ impl<'src> super::Parser<'_, '_, 'src> {
             let attrs = self.parse_attrs(ast::AttrStyle::Outer)?;
             let pat = self.parse_pat(OrPolicy::Parse, GuardPolicy::Yield)?;
             let guard = if self.consume(TokenKind::If) {
-                Some(self.parse_expr_where(Policy {
-                    l: LetPolicy::Parse(LetAllowance::Unconditional),
-                    ..
-                })?)
+                let l_policy = LetPolicy::Parse(LetAllowance::Unconditional);
+                let guard = self.parse_expr_where(Policy { l: l_policy, .. })?;
+                self.feature_potentially_ambiguous_expr_attrs(&guard);
+                Some(guard)
             } else {
                 None
             };
@@ -1060,7 +1083,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
                     })
                     .transpose()?;
                 if body.is_none() {
-                    self.feature(Feature::never_patterns, before);
+                    self.store.feature(Feature::never_patterns, before);
                 }
             }
 
@@ -1138,6 +1161,21 @@ impl<'src> super::Parser<'_, '_, 'src> {
 
     fn parse_label(&mut self) -> Result<ast::Label<'src>> {
         self.consume_label().ok_or_else(|| self.unexpected(self.token, frags![Fragment::Label]))
+    }
+
+    pub(super) fn feature_potentially_ambiguous_expr_attrs(&self, expr: &ast::Expr<'src>) {
+        self.feature_potentially_ambiguous_expr_attrs_where(expr, Protected::Yes);
+    }
+
+    fn feature_potentially_ambiguous_expr_attrs_where(
+        &self,
+        expr: &ast::Expr<'src>,
+        protected: Protected,
+    ) {
+        for attr in &expr.attrs {
+            let ast::AttrStyle::Outer = attr.style else { continue };
+            self.store.features.add((Feature::stmt_expr_attributes, attr.span, protected));
+        }
     }
 }
 
@@ -1386,7 +1424,7 @@ impl Qualifier<'_> {
     ) -> (ast::Gen, &'q [Self]) {
         match qualifiers {
             [Self::Gen(span), qualifiers @ ..] => {
-                p.feature(Feature::gen_blocks, *span);
+                p.store.feature(Feature::gen_blocks, *span);
                 (ast::Gen::Yes, qualifiers)
             }
             _ => (ast::Gen::No, qualifiers),
@@ -1400,7 +1438,7 @@ impl Qualifier<'_> {
         match qualifiers {
             [Self::Move(_), qualifiers @ ..] => (ast::CaptureMode::Move, qualifiers),
             [Self::Use(span), qualifiers @ ..] => {
-                p.feature(Feature::ergonomic_clones, *span);
+                p.store.feature(Feature::ergonomic_clones, *span);
                 (ast::CaptureMode::Use, qualifiers)
             }
             _ => (ast::CaptureMode::Ref, qualifiers),

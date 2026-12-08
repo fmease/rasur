@@ -22,7 +22,7 @@ use painter::Painter;
 use rasur::{
     ast,
     edition::Edition,
-    feature::{Feature, FeatureKind},
+    feature::{Feature, FeatureKind, Protected},
     fmter,
     lexer::{self, Frontmatter, Tokens},
     parser,
@@ -143,7 +143,7 @@ fn report(
     }
 
     if opts.gatekeep {
-        for (feature, span) in store.features {
+        for (feature, span, protected) in store.features {
             let kind = feature.kind();
 
             // FIXME: Warn on enabled but unused features.
@@ -153,7 +153,7 @@ fn report(
                 continue;
             }
 
-            let severity = if feature.protected() {
+            let severity = if let Protected::Yes = protected {
                 result = Err(());
                 Severity::Error
             } else {
@@ -180,11 +180,10 @@ fn report(
         }
     } else if let Some(ArtifactType::Features) = opts.emit {
         let mut stdout = io::BufWriter::new(io::stdout().lock());
-        for (feature, _) in store.features {
-            if !feature.protected() {
-                // FIXME: Questionable behavior.
-                continue;
-            }
+        for (feature, _, protected) in store.features {
+            // FIXME: Questionable behavior.
+            let Protected::Yes = protected else { continue };
+
             writeln!(stdout, "{feature}").unwrap();
         }
         stdout.flush().unwrap();

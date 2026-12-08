@@ -31,6 +31,8 @@ pub(crate) fn enabled_features<'src>(
 
     let mut features = p.features;
 
+    // FIXME: rasur should dictate what implies what.
+
     if features.contains(&Feature::coroutines) || features.contains(&Feature::gen_blocks) {
         features.insert(Feature::yield_expr);
     }
