@@ -63,7 +63,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
             return Ok(ast::Stmt::Let(Box::new(ast::LetStmt { attrs, super_, pat, ty, body })));
         }
 
-        if self.begins_expr() {
+        if self.begins_expr_stmt() {
             let rule = ast::CurlyBracketedMacroCallIsBoundary::Yes;
 
             let expr = self.parse_expr_where(super::expr::Policy {
@@ -98,6 +98,19 @@ impl<'src> super::Parser<'_, '_, 'src> {
             self.unexpected(self.token, frags![Fragment::Stmt]);
             Err(())
         }
+    }
+
+    fn begins_expr_stmt(&self) -> bool {
+        self.begins_expr()
+            || matches!(
+                self.token.kind,
+                TokenKind::Gca
+                    | TokenKind::OffsetOf
+                    | TokenKind::RawHandle
+                    | TokenKind::TypeAscribe
+                    | TokenKind::UnwrapBinder
+                    | TokenKind::WrapBinder
+            )
     }
 }
 

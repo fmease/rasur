@@ -28,6 +28,9 @@ impl<'src> super::Parser<'_, '_, 'src> {
     pub(super) fn begins_expr(&self) -> bool {
         // NOTE: To be kept in sync with `Self::parse_expr`.
 
+        // FIXME: In rustc, make internal expressions officially begin expressions, too.
+        //        Then, update this function and get rid of `begins_expr_stmt`.
+
         // `TokenKind::Let` isn't included here because let-exprs are but an impl detail.
         match self.token.kind {
             | TokenKind::Async
@@ -64,8 +67,8 @@ impl<'src> super::Parser<'_, '_, 'src> {
             | TokenKind::True
             | TokenKind::Try
             | TokenKind::Underscore
-            | TokenKind::Use
             | TokenKind::Unsafe
+            | TokenKind::Use
             | TokenKind::While
             | TokenKind::Yield => true,
             _ => self.begins_ext_path(0) || self.begins_outer_attr(),
