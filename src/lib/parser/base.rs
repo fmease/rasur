@@ -3,7 +3,6 @@ use crate::{
     ast,
     edition::Edition,
     error::{Error, ErrorKind},
-    feature::Feature,
     span::{At as _, ByteIndex, Span},
     store::Store,
     token::{Token, TokenKind},
@@ -151,10 +150,6 @@ impl<'tok, 'sto, 'src> Parser<'tok, 'sto, 'src> {
 
     pub fn unexpected(&self, actual: Token, expected: List1<Fragment>) {
         self.error(ErrorKind::UnexpectedToken(actual.kind, expected), actual.span);
-    }
-
-    pub(super) fn feature(&self, feature: Feature, span: Span) {
-        self.store.features.add((feature, span));
     }
 }
 

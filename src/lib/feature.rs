@@ -75,6 +75,7 @@ features! {
     postfix_match #121618,
     return_type_notation #109417,
     specialization #31844,
+    stmt_expr_attributes #15701,
     super_let #139076,
     trait_alias #41517,
     try_blocks #31436,
@@ -88,8 +89,7 @@ features! {
 }
 
 impl Feature {
-    // See also <https://github.com/rust-lang/rust/issues/154045>.
-    pub const fn protected(self) -> bool {
+    pub(crate) fn protected_if_unspecified(self) -> Protected {
         match self {
             | Self::auto_traits
             | Self::decl_macro
@@ -97,8 +97,8 @@ impl Feature {
             | Self::negative_impls
             | Self::specialization
             | Self::trait_alias
-            | Self::try_blocks => false,
-            _ => true,
+            | Self::try_blocks => Protected::No,
+            _ => Protected::Yes,
         }
     }
 
@@ -133,4 +133,11 @@ impl fmt::Display for FeatureKind {
             Self::SuperInternal => "super internal",
         })
     }
+}
+
+// See also <https://github.com/rust-lang/rust/issues/154045>.
+#[derive(Clone, Copy)]
+pub enum Protected {
+    Yes,
+    No,
 }

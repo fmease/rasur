@@ -182,7 +182,7 @@ impl<'src> Parser<'_, '_, 'src> {
         if let span = self.token.span
             && self.consume(TokenKind::DoubleDot)
         {
-            self.feature(Feature::return_type_notation, span);
+            self.store.feature(Feature::return_type_notation, span);
             self.parse(TokenKind::CloseRoundBracket)?;
 
             return Ok(ast::GenericArgs::ParenElided);
@@ -192,7 +192,7 @@ impl<'src> Parser<'_, '_, 'src> {
             self.fin_parse_fn_param_list(EmptyFnParamPatPolicy::Parse, ConstFnParamPolicy::Yield)?;
 
         for ast::FnParam { attrs, kind } in &inputs {
-            let feature = |span| self.feature(Feature::named_fn_trait_parameters, span);
+            let feature = |span| self.store.feature(Feature::named_fn_trait_parameters, span);
 
             if let Some(attr) = attrs.first() {
                 feature(attr.span.to(attrs.last().unwrap().span));
@@ -225,7 +225,7 @@ impl<'src> Parser<'_, '_, 'src> {
         if self.begins_ty(0) {
             Ok(ast::Term::Ty(self.parse_ty()?))
         } else if self.begins_const_arg_unambiguously() {
-            self.feature(Feature::min_generic_const_args, self.token.span);
+            self.store.feature(Feature::min_generic_const_args, self.token.span);
             Ok(ast::Term::Const(self.parse_const_arg()?))
         } else {
             self.unexpected(self.token, frags![Fragment::Term]);
@@ -256,7 +256,7 @@ impl<'src> Parser<'_, '_, 'src> {
                 Ok(ast::ExprKind::Path(Box::new(ast::ExtPath::ident(ident))).into())
             }
             TokenKind::Const => {
-                self.feature(Feature::min_generic_const_args, self.token.span);
+                self.store.feature(Feature::min_generic_const_args, self.token.span);
                 self.advance();
                 let mut attrs = Vec::new();
                 let block = self.parse_block_expr(AttrPolicy::Parse(&mut attrs))?;

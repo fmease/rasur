@@ -139,7 +139,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
                     this.parse(TokenKind::SingleColon).ok()?;
                     Some((start, binder))
                 }) {
-                this.feature(Feature::function_arg_const_generics, start);
+                this.store.feature(Feature::function_arg_const_generics, start);
                 let ty = this.parse_ty()?;
                 ast::FnParamKind::Const { binder, ty }
             } else {
@@ -326,7 +326,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
             }
             && let Some(kind) = match self.keyword(self.token.span) {
                 weak::Pin::STR => {
-                    self.feature(Feature::pin_ergonomics, self.token.span);
+                    self.store.feature(Feature::pin_ergonomics, self.token.span);
                     Some(ast::BorrowKind::Pin)
                 }
                 source => X::parse(source),

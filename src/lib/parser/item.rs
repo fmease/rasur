@@ -155,13 +155,13 @@ impl<'src> Parser<'_, '_, 'src> {
                     ast::ItemKind::Fn(..) => Feature::min_specialization,
                     _ => Feature::specialization,
                 };
-                self.feature(feature, span);
+                self.store.feature(feature, span);
             }
             ast::OverridePolicy::Forbidden(span) if !kind.supports_explicit_override_policy() => {
                 self.error(ErrorKind::FinalOnInvalidItem, span)
             }
             ast::OverridePolicy::Forbidden(span) => {
-                self.feature(Feature::final_associated_functions, span);
+                self.store.feature(Feature::final_associated_functions, span);
             }
             ast::OverridePolicy::Implicit => {}
         }
@@ -184,7 +184,7 @@ impl<'src> Parser<'_, '_, 'src> {
         match qualifiers.as_mut_slice() {
             [] => {}
             [Qualifier::Const(span)] if self.consume(TokenKind::OpenCurlyBracket) => {
-                self.feature(Feature::const_block_items, *span);
+                self.store.feature(Feature::const_block_items, *span);
                 return self.fin_parse_const_block_item();
             }
             [Qualifier::Const(_)] => {
@@ -195,7 +195,7 @@ impl<'src> Parser<'_, '_, 'src> {
                 return self.fin_parse_extern_crate_item();
             }
             [Qualifier::Reuse(span)] => {
-                self.feature(Feature::fn_delegation, *span);
+                self.store.feature(Feature::fn_delegation, *span);
                 return self.fin_parse_delegation_item();
             }
             [qualifiers @ .., Qualifier::Mod] => {
@@ -224,7 +224,7 @@ impl<'src> Parser<'_, '_, 'src> {
                 };
                 (modifiers.gen_, qualifiers) = match qualifiers {
                     [Qualifier::Gen(span), qualifiers @ ..] => {
-                        self.feature(Feature::gen_blocks, *span);
+                        self.store.feature(Feature::gen_blocks, *span);
                         (ast::Gen::Yes, qualifiers)
                     }
                     _ => (ast::Gen::No, qualifiers),
@@ -242,7 +242,7 @@ impl<'src> Parser<'_, '_, 'src> {
 
                 (modifiers.impl_restriction, qualifiers) = match qualifiers {
                     [Qualifier::ImplRestriction(span, path), qualifiers @ ..] => {
-                        self.feature(Feature::impl_restriction, *span);
+                        self.store.feature(Feature::impl_restriction, *span);
                         let Ok(path) = path else { return Err(()) };
                         let path = mem::replace(path, ast::Path { segs: Vec::new() });
                         (Some((*span, path)), qualifiers)
@@ -250,12 +250,12 @@ impl<'src> Parser<'_, '_, 'src> {
                     _ => (None, qualifiers),
                 };
                 (modifiers.const_, qualifiers) = Qualifier::strip_const(qualifiers, |span| {
-                    self.feature(Feature::const_trait_impl, span)
+                    self.store.feature(Feature::const_trait_impl, span)
                 });
                 (modifiers.safety, qualifiers) = Qualifier::strip_unsafe(qualifiers);
                 (modifiers.auto, qualifiers) = match qualifiers {
                     [Qualifier::Auto(span), qualifiers @ ..] => {
-                        self.feature(Feature::auto_traits, *span);
+                        self.store.feature(Feature::auto_traits, *span);
                         (ast::Auto::Yes(*span), qualifiers)
                     }
                     _ => (ast::Auto::No, qualifiers),
@@ -269,13 +269,13 @@ impl<'src> Parser<'_, '_, 'src> {
             [qualifiers @ .., Qualifier::Impl] => {
                 let (kind, qualifiers) = match qualifiers {
                     [Qualifier::Reuse(span), qualifiers @ ..] => {
-                        self.feature(Feature::fn_delegation, *span);
+                        self.store.feature(Feature::fn_delegation, *span);
                         (ImplKind::Delegation(*span), qualifiers)
                     }
                     _ => (ImplKind::Normal, qualifiers),
                 };
                 let (const_, qualifiers) = Qualifier::strip_const(qualifiers, |span| {
-                    self.feature(Feature::const_trait_impl, span)
+                    self.store.feature(Feature::const_trait_impl, span)
                 });
                 let (safety, qualifiers) = Qualifier::strip_unsafe(qualifiers);
                 if !qualifiers.is_empty() {
@@ -317,7 +317,7 @@ impl<'src> Parser<'_, '_, 'src> {
                 }
             }
             TokenKind::Macro => {
-                self.feature(Feature::decl_macro, self.token.span);
+                self.store.feature(Feature::decl_macro, self.token.span);
                 self.advance();
                 return self.fin_parse_new_style_macro_def();
             }
@@ -434,7 +434,7 @@ impl<'src> Parser<'_, '_, 'src> {
         let params = {
             let start = self.token.span;
             self.parse_generic_param_list()?.inspect(|_| {
-                self.feature(Feature::generic_const_items, start.to(self.prev_token().span))
+                self.store.feature(Feature::generic_const_items, start.to(self.prev_token().span))
             })
         }
         .unwrap_or_default();
@@ -443,7 +443,7 @@ impl<'src> Parser<'_, '_, 'src> {
         let preds = {
             let start = self.token.span;
             self.parse_where_clause()?.inspect(|_| {
-                self.feature(Feature::generic_const_items, start.to(self.prev_token().span))
+                self.store.feature(Feature::generic_const_items, start.to(self.prev_token().span))
             })
         }
         .unwrap_or_default();
@@ -485,7 +485,7 @@ impl<'src> Parser<'_, '_, 'src> {
         let vis = self.parse_visibility()?;
         let (binder, unnamed) = self.parse_common_ident_or(TokenKind::Underscore)?;
         if unnamed {
-            self.feature(Feature::unnamed_enum_variants, binder.span);
+            self.store.feature(Feature::unnamed_enum_variants, binder.span);
         }
         let kind = self.parse_variant_kind()?;
         let discr = self.consume(TokenKind::SingleEquals).then(|| self.parse_expr()).transpose()?;
@@ -527,7 +527,7 @@ impl<'src> Parser<'_, '_, 'src> {
             let safety = if let span = this.token.span
                 && this.consume(TokenKind::Unsafe)
             {
-                this.feature(Feature::unsafe_fields, span);
+                this.store.feature(Feature::unsafe_fields, span);
                 ast::Safety::Unsafe(span)
             } else {
                 ast::Safety::Inherited
@@ -544,7 +544,7 @@ impl<'src> Parser<'_, '_, 'src> {
         if let span = self.token.span
             && self.consume(TokenKind::Mut)
         {
-            self.feature(Feature::mut_restriction, span);
+            self.store.feature(Feature::mut_restriction, span);
             self.parse_restriction().map(Some)
         } else {
             Ok(None)
@@ -555,7 +555,7 @@ impl<'src> Parser<'_, '_, 'src> {
         if let span = self.token.span
             && self.consume(TokenKind::SingleEquals)
         {
-            self.feature(Feature::default_field_values, span);
+            self.store.feature(Feature::default_field_values, span);
             self.parse_expr().map(Some)
         } else {
             Ok(None)
@@ -652,7 +652,7 @@ impl<'src> Parser<'_, '_, 'src> {
         if let span = self.token.span
             && self.consume(weak::ContractRequires)
         {
-            self.feature(Feature::contract_internals, span);
+            self.store.feature(Feature::contract_internals, span);
             let block = self.parse_block_expr(AttrPolicy::Reject)?;
             contract.requires = Some(Box::new(block));
         }
@@ -660,7 +660,7 @@ impl<'src> Parser<'_, '_, 'src> {
         if let span = self.token.span
             && self.consume(weak::ContractEnsures)
         {
-            self.feature(Feature::contract_internals, span);
+            self.store.feature(Feature::contract_internals, span);
             contract.ensures = Some(Box::new(self.parse_expr()?));
         }
 
@@ -686,7 +686,7 @@ impl<'src> Parser<'_, '_, 'src> {
             && self.peek(1).kind != TokenKind::OpenCurlyBracket
         {
             let span = self.token.span;
-            self.feature(Feature::negative_impls, span);
+            self.store.feature(Feature::negative_impls, span);
             self.advance();
             ast::ImplPolarity::Negative(span)
         } else {
@@ -848,7 +848,7 @@ impl<'src> Parser<'_, '_, 'src> {
         if let span = self.token.span
             && self.consume(TokenKind::SingleEquals)
         {
-            self.feature(Feature::trait_alias, span);
+            self.store.feature(Feature::trait_alias, span);
             return self.fin_parse_trait_alias_item(modifiers, binder, params);
         }
 

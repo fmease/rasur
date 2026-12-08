@@ -114,7 +114,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
             }
             TokenKind::FieldOf => {
                 self.advance();
-                self.feature(Feature::internal_syntax, start);
+                self.store.feature(Feature::internal_syntax, start);
                 self.parse(TokenKind::OpenRoundBracket)?;
                 let ty = self.parse_ty()?;
                 self.parse(TokenKind::Comma)?;
@@ -140,7 +140,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
                 return Ok(ast::Ty::FieldOf(Box::new(ty), variant, field));
             }
             TokenKind::Gca => {
-                self.feature(Feature::internal_syntax, start);
+                self.store.feature(Feature::internal_syntax, start);
                 self.advance();
                 self.parse(TokenKind::OpenRoundBracket)?;
                 let expr = self.parse_expr()?;
@@ -169,7 +169,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
             }
             TokenKind::PatternType => {
                 self.advance();
-                self.feature(Feature::internal_syntax, start);
+                self.store.feature(Feature::internal_syntax, start);
                 self.parse(TokenKind::OpenRoundBracket)?;
                 let ty = self.parse_ty()?;
                 self.parse(weak::Is)?;
@@ -224,7 +224,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
                 return Ok(ast::Ty::Inferred);
             }
             TokenKind::Unsafe => {
-                self.feature(Feature::unsafe_binders, self.token.span);
+                self.store.feature(Feature::unsafe_binders, self.token.span);
                 self.advance();
                 self.parse(TokenPrefix::LessThan)?;
                 let bound_vars = self.fin_parse_generic_param_list()?;
@@ -233,7 +233,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
             }
             TokenKind::ViewType => {
                 self.advance();
-                self.feature(Feature::internal_syntax, start);
+                self.store.feature(Feature::internal_syntax, start);
                 self.parse(TokenKind::OpenRoundBracket)?;
                 let ty = self.parse_ty()?;
                 let fields = self.fin_parse_view()?;
@@ -503,7 +503,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
         let attrs = self.parse_attrs(ast::AttrStyle::Outer)?;
         if let Some(attr) = attrs.first() {
             let span = attr.span.to(attrs.last().unwrap().span);
-            self.feature(Feature::where_clause_attrs, span);
+            self.store.feature(Feature::where_clause_attrs, span);
         }
 
         let bound_vars = self.parse_for_binder()?;
@@ -711,7 +711,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
             _ => return Ok(ast::BoundConstness::Never),
         };
 
-        self.feature(Feature::const_trait_impl, span);
+        self.store.feature(Feature::const_trait_impl, span);
 
         Ok(constness)
     }
@@ -720,7 +720,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
         let span = self.token.span;
 
         if self.consume(TokenKind::Async) {
-            self.feature(Feature::async_trait_bounds, span);
+            self.store.feature(Feature::async_trait_bounds, span);
             ast::BoundAsyncness::Always
         } else {
             ast::BoundAsyncness::Never
@@ -732,7 +732,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
 
         match self.token.kind {
             TokenKind::SingleBang => {
-                self.feature(Feature::negative_bounds, span);
+                self.store.feature(Feature::negative_bounds, span);
                 self.advance();
                 ast::BoundPolarity::Negative(span)
             }

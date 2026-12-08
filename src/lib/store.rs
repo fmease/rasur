@@ -1,16 +1,24 @@
-use crate::{error::Error, feature::Feature, span::Span};
+use crate::{
+    error::Error,
+    feature::{Feature, Protected},
+    span::Span,
+};
 use Default::default;
 use std::cell::RefCell;
 
 #[derive(Default)]
 pub struct Store {
     pub errors: Buffer<Error>,
-    pub features: Buffer<(Feature, Span)>,
+    pub features: Buffer<(Feature, Span, Protected)>,
 }
 
 impl Store {
     pub const fn sealed() -> Self {
         Self { errors: Buffer::sealed(), features: Buffer::sealed() }
+    }
+
+    pub(crate) fn feature(&self, feature: Feature, span: Span) {
+        self.features.add((feature, span, feature.protected_if_unspecified()));
     }
 }
 
