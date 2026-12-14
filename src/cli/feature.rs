@@ -315,26 +315,27 @@ impl Diag<'_> {
 
 impl IntoDiag for Diag<'_> {
     fn into_diag(self, cx: &diagnostics::Context<'_>) -> diagnostics::Diag {
-        let diag = diagnostics::Diag::new(self.severity());
+        let severity = self.severity();
+        let diag = |title| diagnostics::Diag::new(severity, title);
 
         match self {
             Self::UnsafeOnSafeAttr(span, name) => {
-                diag.title(format!("`{name}` is not an unsafe attribute")).highlight(span.into())
+                diag(format!("`{name}` is not an unsafe attribute")).range(span)
             }
-            Self::MalformedAttr(name) => diag.title(format!("attribute `{name}` is malformed")),
+            Self::MalformedAttr(name) => diag(format!("attribute `{name}` is malformed")),
             Self::UnexpectedToken(actual, expected) => {
                 let span = actual.span;
                 let actual = actual.to_diag_str(cx.file.as_ref().map(|file| file.source));
                 let expected = expected.to_diag_str(());
-                diag.title(format!("found {actual} but expected {expected}"))
-                    .highlight(span.into())
+                diag(format!("found {actual} but expected {expected}"))
+                    .range(span)
                     .label("unexpected token")
             }
             Self::FeatureAlreadyEnabled(feature, span) => {
-                diag.title(format!("feature `{feature}` is already enabled")).highlight(span.into())
+                diag(format!("feature `{feature}` is already enabled")).range(span)
             }
             Self::UnknownFeature(ident) => {
-                diag.title(format!("unknown feature `{}`", ident.name)).highlight(ident.span.into())
+                diag(format!("unknown feature `{}`", ident.name)).range(ident.span)
             }
         }
     }

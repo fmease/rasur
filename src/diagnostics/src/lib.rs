@@ -1,8 +1,9 @@
 #![deny(unused_must_use, rust_2018_idioms)]
 
-use painter::{AnsiColor, Effects};
+use painter::{AnsiColor, Effects, Painter};
 use std::{
     borrow::Cow,
+    cell::LazyCell,
     io::{self, Write as _},
     path::Path,
     range::Range,
@@ -10,72 +11,64 @@ use std::{
 use unicode_segmentation::UnicodeSegmentation as _;
 use unicode_width::UnicodeWidthStr as _;
 
+type Str = Cow<'static, str>;
+
 pub struct Diag {
     severity: Severity,
-    title: Option<Cow<'static, str>>,
-    highlight: Option<(Range<usize>, Option<Cow<'static, str>>)>,
-    subs: Vec<(SubSeverity, Cow<'static, str>)>,
+    title: Str,
+    range: Option<Range<usize>>,
+    label: Option<Str>,
+    subs: Vec<(SubSeverity, Str)>,
 }
 
 impl Diag {
-    pub fn new(severity: Severity) -> Self {
-        Self { severity, title: None, highlight: None, subs: Vec::new() }
+    pub fn new(severity: Severity, title: impl Into<Str>) -> Self {
+        Self { severity, title: title.into(), range: None, label: None, subs: Vec::new() }
     }
 
-    pub fn error(title: impl Into<Cow<'static, str>>) -> Self {
-        Self::new(Severity::Error).title(title)
+    pub fn error(title: impl Into<Str>) -> Self {
+        Self::new(Severity::Error, title)
     }
 
-    pub fn title(mut self, title: impl Into<Cow<'static, str>>) -> Self {
-        self.title = Some(title.into());
+    pub fn range(mut self, range: impl Into<Range<usize>>) -> Self {
+        self.range = Some(range.into());
         self
     }
 
-    pub fn highlight(mut self, range: Range<usize>) -> Self {
-        self.highlight = Some((range, None));
+    pub fn label(mut self, label: impl Into<Str>) -> Self {
+        self.label = Some(label.into());
         self
     }
 
-    pub fn label(mut self, label: impl Into<Cow<'static, str>>) -> Self {
-        if let Some((_, label_)) = &mut self.highlight {
-            *label_ = Some(label.into());
-            self
-        } else {
-            self.note(label)
-        }
-    }
-
-    pub fn note(mut self, note: impl Into<Cow<'static, str>>) -> Self {
+    pub fn note(mut self, note: impl Into<Str>) -> Self {
         self.subs.push((SubSeverity::Note, note.into()));
         self
     }
 
-    pub fn help(mut self, message: impl Into<Cow<'static, str>>) -> Self {
+    pub fn help(mut self, message: impl Into<Str>) -> Self {
         self.subs.push((SubSeverity::Help, message.into()));
         self
     }
 
     pub fn emit(self, cx: &Context<'_>) {
-        let mut p = Painter::new(std::io::stderr().lock(), io::BufWriter::new);
+        let mut p = Painter::new(io::stderr().lock(), io::BufWriter::new);
         self.render(cx, &mut p).unwrap();
     }
 
-    fn render(self, cx: &Context<'_>, p: &mut Painter) -> io::Result<()> {
-        let Self { severity, title, highlight, subs } = self;
+    fn render(self, cx: &Context<'_>, p: &mut Painter<impl io::Write>) -> io::Result<()> {
+        let Self { severity, title, range, mut label, subs } = self;
 
-        p.set(Effects::BOLD)?;
-        p.with(severity.color(), |p| write!(p, "{}", severity.name()))?;
-        if let Some(title) = title {
-            if !severity.is_serious() {
-                p.unset()?;
-            }
-            write!(p, ": {title}")?;
-            if severity.is_serious() {
-                p.unset()?;
-            }
-        }
-        if let Some(file) = &cx.file
-            && let Some((range, label)) = highlight
+        p.with(Effects::BOLD, |p| {
+            const SEP: &str = ": ";
+            let severity_s = severity.name();
+
+            p.with(severity.color().on_default().invert(), |p| write!(p, "{severity_s}"))?;
+            write!(p, "{SEP}")?;
+            render_text_across_lines(&title, || severity_s.len() + SEP.len(), p)
+        })?;
+
+        if let Some(range) = range
+            && let Some(file) = &cx.file
         {
             let (first_line, last_line) = lines(file.source, range);
 
@@ -93,31 +86,46 @@ impl Diag {
             })?;
 
             if !cx.short {
-                first_line.render(severity, label, last_line.is_some(), p)?;
+                first_line.render(severity, label.take(), last_line.is_some(), p)?;
 
                 if let Some(last_line) = last_line {
                     last_line.render(severity, None, false, p)?;
                 }
             }
         }
-        for (severity, message) in subs {
-            const INDENT: &str = "  ";
-            let severity = severity.name();
+        for (severity, message) in
+            std::iter::chain(label.map(|label| (SubSeverity::Note, label)), subs)
+        {
+            const SEP: &str = ": ";
+            let severity_s = severity.name();
+
             writeln!(p)?;
-            p.with(SubSeverity::COLOR.on_default().bold(), |p| write!(p, "{INDENT}{severity}"))?;
-            let mut lines = message.split('\n');
-            write!(p, ": {}", lines.next().unwrap())?;
-            let padding = " ".repeat(severity.len());
-            for line in lines {
-                writeln!(p)?;
-                write!(p, "{INDENT}{padding}  {line}")?;
-            }
+            p.with(SubSeverity::COLOR.on_default().bold(), |p| write!(p, "{INDENT}{severity_s}"))?;
+            write!(p, "{SEP}")?;
+            render_text_across_lines(&message, || INDENT.len() + severity_s.len() + SEP.len(), p)?;
         }
         writeln!(p)?;
         p.flush()?;
         Ok(())
     }
 }
+
+fn render_text_across_lines(
+    source: &str,
+    padding: impl FnOnce() -> usize,
+    p: &mut Painter<impl io::Write>,
+) -> io::Result<()> {
+    let padding = LazyCell::new(|| " ".repeat(padding()));
+    let mut lines = source.split('\n');
+    write!(p, "{}", lines.next().unwrap())?;
+    for line in lines {
+        writeln!(p)?;
+        write!(p, "{}{line}", *padding)?;
+    }
+    Ok(())
+}
+
+const INDENT: &str = "  ";
 
 #[derive(Clone, Copy)]
 pub enum Severity {
@@ -143,10 +151,6 @@ impl Severity {
             Self::Warning => AnsiColor::BrightYellow,
             Self::Debug => AnsiColor::BrightMagenta,
         }
-    }
-
-    fn is_serious(self) -> bool {
-        matches!(self, Self::Error | Self::Warning)
     }
 }
 
@@ -197,9 +201,9 @@ impl Line<'_> {
     fn render(
         self,
         severity: Severity,
-        label: Option<Cow<'static, str>>,
+        label: Option<Str>,
         incomplete: bool,
-        p: &mut Painter,
+        p: &mut Painter<impl io::Write>,
     ) -> io::Result<()> {
         let Self { number: _, content, highlight } = self;
 
@@ -222,19 +226,19 @@ impl Line<'_> {
             };
 
         writeln!(p)?;
-        writeln!(p, "{}", self.content)?;
+        writeln!(p, "{INDENT}{}", self.content)?;
 
-        write!(p, "{}", " ".repeat(underline.offset))?;
+        write!(p, "{INDENT}{}", " ".repeat(underline.offset))?;
         p.with(severity.color().on_default().bold(), |p| {
             write!(p, "{}", underline.string)?;
             if let Some(label) = label {
-                let mut lines = label.split('\n');
-                write!(p, " {}", lines.next().unwrap())?;
-                let padding = " ".repeat(underline.offset + underline.string.len());
-                for line in lines {
-                    writeln!(p)?;
-                    write!(p, "{padding} {line}")?;
-                }
+                const GAP: &str = " ";
+                write!(p, "{GAP}")?;
+                render_text_across_lines(
+                    &label,
+                    || INDENT.len() + underline.offset + underline.string.len() + GAP.len(),
+                    p,
+                )?;
             }
             Ok(())
         })?;
@@ -242,8 +246,6 @@ impl Line<'_> {
         io::Result::Ok(())
     }
 }
-
-type Painter = painter::Painter<io::BufWriter<io::StderrLock<'static>>>;
 
 pub struct Context<'a> {
     pub short: bool,
@@ -259,4 +261,152 @@ pub struct SourceFile<'a> {
 pub enum SourcePath<'a> {
     Real(&'a Path),
     Anon,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    trait IntoCx<'a> {
+        fn into_cx(self) -> Context<'a>;
+    }
+
+    impl<'a> IntoCx<'a> for () {
+        fn into_cx(self) -> Context<'a> {
+            Context { short: false, file: None }
+        }
+    }
+
+    impl<'a> IntoCx<'a> for &'a str {
+        fn into_cx(self) -> Context<'a> {
+            let file = SourceFile { path: SourcePath::Anon, source: self };
+            Context { short: false, file: Some(file) }
+        }
+    }
+
+    fn range(needle: &str, source: &str) -> Range<usize> {
+        let start = source.find(needle).unwrap();
+        Range { start, end: start + needle.len() }
+    }
+
+    fn render(diag: Diag, cx: &Context<'_>) -> Vec<u8> {
+        let mut buf = Vec::new();
+        let mut p = Painter::new(&mut buf, std::convert::identity);
+        diag.render(cx, &mut p).unwrap();
+        buf
+    }
+
+    #[track_caller]
+    fn t<'a>(diag: Diag, cx: impl IntoCx<'a>, expectation: &[u8]) {
+        let reality = render(diag, &cx.into_cx());
+
+        if reality != expectation {
+            panic!(
+                "rendered diagnostic doesn't match expectation:
+        reality: {:?}
+    expectation: {:?}",
+                String::from_utf8_lossy_owned(reality),
+                String::from_utf8_lossy(expectation),
+            );
+        }
+    }
+
+    #[test]
+    fn title_only() {
+        let diag = Diag::error("title");
+
+        t(diag, (), b"error: title\n");
+    }
+
+    #[test]
+    fn multiline_title() {
+        let diag = Diag::new(Severity::Bug, "first\nsecond\nthird");
+
+        t(
+            diag,
+            (),
+            b"\
+internal error: first
+                second
+                third\n",
+        );
+    }
+
+    #[test]
+    fn note() {
+        let diag = Diag::new(Severity::Warning, "title").note("note #0").note("note #1");
+
+        t(
+            diag,
+            (),
+            b"\
+warning: title
+  note: note #0
+  note: note #1\n",
+        );
+    }
+
+    #[test]
+    fn multiline_note() {
+        let diag = Diag::error("title").note("note #0\nnote #1").help("help #0\nhelp #1");
+
+        t(
+            diag,
+            (),
+            b"\
+error: title
+  note: note #0
+        note #1
+  help: help #0
+        help #1\n",
+        );
+    }
+
+    #[test]
+    fn highlight() {
+        let source = "something problematic is written here";
+        let diag = Diag::error("title").range(range("problematic", source));
+
+        t(
+            diag,
+            source,
+            b"\
+error: title    :1:11
+  something problematic is written here
+            ^^^^^^^^^^^\n",
+        );
+    }
+
+    #[test]
+    fn zero_length_highlight() {
+        let source = "abrupt end to.";
+        let diag = Diag::error("title").range(13..13);
+
+        t(
+            diag,
+            source,
+            b"\
+error: title    :1:14
+  abrupt end to.
+              /\\\n",
+        );
+    }
+
+    #[test]
+    fn multiline_label() {
+        let source = "text!";
+        let diag =
+            Diag::error("title").range(range("!", source)).label("line #0\nline #1\nline #2");
+
+        t(
+            diag,
+            source,
+            b"\
+error: title    :1:5
+  text!
+      ^ line #0
+        line #1
+        line #2\n",
+        );
+    }
 }

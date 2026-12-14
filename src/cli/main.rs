@@ -153,14 +153,14 @@ fn report(
                 continue;
             }
 
-            let level = if feature.protected() {
+            let severity = if feature.protected() {
                 result = Err(());
                 Severity::Error
             } else {
                 Severity::Warning
             };
 
-            let diag = Diag::new(level).title(format!("use of {kind} feature `{feature}`"));
+            let diag = Diag::new(severity, format!("use of {kind} feature `{feature}`"));
             let diag = if let Some(issue) = feature.tracking_issue() {
                 const ISSUE_BASE_URL: &str = "https://github.com/rust-lang/rust/issues/";
                 diag.note(format!("see <{ISSUE_BASE_URL}{issue}> for more information"))
@@ -175,7 +175,7 @@ fn report(
             diag.help(format!(
                 "add `#![feature({feature})]` at the top of the file{extra} to enable"
             ))
-            .highlight(span.into())
+            .range(span)
             .emit(cx);
         }
     } else if let Some(ArtifactType::Features) = opts.emit {
