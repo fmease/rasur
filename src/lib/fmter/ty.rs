@@ -82,13 +82,8 @@ impl Fmt for ast::Ty<'_> {
             Self::View(ty, fields) => {
                 fmt!(cx, "k#view_type(");
                 ty.fmt(cx);
-                fmt!(cx, ".{{");
-                if !fields.is_empty() {
-                    fmt!(cx, " ");
-                    fields.interleave(", ").fmt(cx);
-                    fmt!(cx, " ");
-                }
-                fmt!(cx, "}})");
+                super::View(fields).fmt(cx);
+                fmt!(cx, ")");
             }
             Self::Pat(ty, pat) => {
                 fmt!(cx, "k#pattern_type(");

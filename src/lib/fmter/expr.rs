@@ -216,6 +216,12 @@ impl<'src> Fmt for (ast::ExprKind<'src>, Vec<ast::Attr<'src, ast::InnerAttrStyle
                 expr.fmt(cx);
                 fmt!(cx, ".use");
             }
+            ast::ExprKind::View(expr, fields) => {
+                fmt!(cx, "k#view_projection(");
+                expr.fmt(cx);
+                super::View(fields).fmt(cx);
+                fmt!(cx, ")");
+            }
             ast::ExprKind::WhileLoop(expr) => (*expr, attrs).fmt(cx),
             ast::ExprKind::Wildcard => fmt!(cx, "_"),
             ast::ExprKind::Yeet(expr) => {

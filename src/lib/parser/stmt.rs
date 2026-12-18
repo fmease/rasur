@@ -111,6 +111,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
                     | TokenKind::RescopeScope
                     | TokenKind::TypeAscribe
                     | TokenKind::UnwrapBinder
+                    | TokenKind::ViewProjection
                     | TokenKind::WrapBinder
             )
     }
@@ -141,6 +142,7 @@ impl ast::ExprKind<'_> {
             | Self::Tuple(_)
             | Self::UnsafeBinderCast(..)
             | Self::Use(_)
+            | Self::View(..)
             | Self::Wildcard
             | Self::Yield(ast::YieldExpr::Postfix(_)) => true,
             | Self::BinOp(ast::BinOp::And | ast::BinOp::Or, ..)

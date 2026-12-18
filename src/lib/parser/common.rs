@@ -456,6 +456,15 @@ impl<'src> super::Parser<'_, '_, 'src> {
 
         Ok(fields)
     }
+
+    pub(super) fn fin_parse_view(&mut self) -> Result<Vec<ast::Ident<'src>>> {
+        self.parse(TokenKind::SingleDot)?;
+        self.parse(TokenKind::OpenCurlyBracket)?;
+        self.fin_parse_delim_seq(TokenKind::CloseCurlyBracket, TokenKind::Comma, |this| {
+            let (binder, _numeric) = this.parse_common_or_numeric_ident()?;
+            Ok(binder)
+        })
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

@@ -285,6 +285,22 @@ impl Fmt for &str {
     }
 }
 
+struct View<'src>(Vec<ast::Ident<'src>>);
+
+impl Fmt for View<'_> {
+    fn fmt(self, cx: &mut Cx<'_>) {
+        let Self(fields) = self;
+
+        fmt!(cx, ".{{");
+        if !fields.is_empty() {
+            fmt!(cx, " ");
+            fields.interleave(", ").fmt(cx);
+            fmt!(cx, " ");
+        }
+        fmt!(cx, "}}");
+    }
+}
+
 struct TrailingSpace<T>(T);
 
 impl<T: Fmt> Fmt for TrailingSpace<Option<T>> {

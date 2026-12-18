@@ -57,6 +57,7 @@ pub enum ExprKind<'src> {
     UnOp(UnOp, Box<Expr<'src>>),
     UnsafeBinderCast(UnsafeBinderCastKind, Box<Expr<'src>>, Option<Box<Ty<'src>>>),
     Use(Box<Expr<'src>>),
+    View(Box<Expr<'src>>, Vec<Ident<'src>>),
     WhileLoop(Box<WhileLoopExpr<'src>>),
     Wildcard,
     Yeet(Option<Box<Expr<'src>>>),
@@ -111,6 +112,7 @@ impl ExprKind<'_> {
             | Self::UnOp(..)
             | Self::UnsafeBinderCast(..)
             | Self::Use(_)
+            | Self::View(..)
             | Self::Wildcard
             | Self::Yeet(_)
             | Self::Yield(..) => false,

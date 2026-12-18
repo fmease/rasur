@@ -697,6 +697,19 @@ impl<'src> super::Parser<'_, '_, 'src> {
                 self.feature(Feature::internal_syntax, start);
                 return self.fin_parse_unsafe_binder_cast(ast::UnsafeBinderCastKind::Unwrap);
             }
+            TokenKind::ViewProjection => {
+                self.advance();
+                self.feature(Feature::internal_syntax, start);
+                self.parse(TokenKind::OpenRoundBracket)?;
+                // NOTE: I find this grammar quite questionable but it's internal so it's whatever.
+                let expr = self.parse_path_start_expr(start, s_policy)?;
+                let fields = self.fin_parse_view()?;
+                self.parse(TokenKind::CloseRoundBracket)?;
+                return Ok(ast::ExprKind::View(
+                    Box::new(ast::Expr { attrs: Vec::new(), kind: expr }),
+                    fields,
+                ));
+            }
             TokenKind::While => {
                 self.advance();
                 return self.fin_parse_while_loop_expr(None, attrs);
@@ -717,70 +730,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
         }
 
         if self.begins_ext_path(0) {
-            let path = self.parse_ext_path::<ast::ObligatorilyDisambiguatedGenericArgs>()?;
-
-            match self.token.kind {
-                TokenKind::SingleBang if path.ext.is_none() => {
-                    self.advance();
-                    let (bracket, stream) = self.parse_delimited_token_stream()?;
-
-                    return Ok(ast::ExprKind::MacroCall(Box::new(ast::MacroCall {
-                        path: path.path,
-                        bracket,
-                        stream,
-                    })));
-                }
-                TokenKind::OpenCurlyBracket if let StructPolicy::Parse = s_policy => {
-                    if path.ext.is_some() {
-                        let span = start.to(self.prev_token().span);
-                        self.feature(Feature::more_qualified_paths, span);
-                    }
-
-                    self.advance();
-
-                    const DELIMITER: TokenKind = TokenKind::CloseCurlyBracket;
-                    const SEPARATOR: TokenKind = TokenKind::Comma;
-                    let mut fields = Vec::new();
-                    let mut base = None;
-
-                    while !self.consume(DELIMITER) {
-                        if self.consume(TokenKind::DoubleDot) {
-                            base = Some(if self.token.kind != DELIMITER {
-                                Some(self.parse_expr()?)
-                            } else {
-                                None
-                            });
-                            self.parse(DELIMITER)?;
-                            break;
-                        }
-
-                        let attrs = self.parse_attrs(ast::AttrStyle::Outer)?;
-
-                        let (binder, numeric) = self.parse_common_or_numeric_ident()?;
-
-                        let body = if self.consume_or_parse(TokenKind::SingleColon, !numeric)? {
-                            Some(self.parse_expr()?)
-                        } else {
-                            None
-                        };
-
-                        fields.push(ast::StructExprField { attrs, binder, body });
-
-                        if self.token.kind != DELIMITER {
-                            self.parse(SEPARATOR)?;
-                        }
-                    }
-
-                    return Ok(ast::ExprKind::Struct(Box::new(ast::StructExpr {
-                        path,
-                        fields,
-                        base,
-                    })));
-                }
-                _ => {}
-            }
-
-            return Ok(ast::ExprKind::Path(Box::new(path)));
+            return self.parse_path_start_expr(start, s_policy);
         }
 
         self.unexpected(self.token, frags![Fragment::Expr]);
@@ -843,6 +793,71 @@ impl<'src> super::Parser<'_, '_, 'src> {
         }
 
         Ok(qualifiers)
+    }
+
+    fn parse_path_start_expr(
+        &mut self,
+        start: Span,
+        s_policy: StructPolicy,
+    ) -> Result<ast::ExprKind<'src>> {
+        let path = self.parse_ext_path::<ast::ObligatorilyDisambiguatedGenericArgs>()?;
+
+        Ok(match self.token.kind {
+            TokenKind::SingleBang if path.ext.is_none() => {
+                self.advance();
+                let (bracket, stream) = self.parse_delimited_token_stream()?;
+
+                ast::ExprKind::MacroCall(Box::new(ast::MacroCall {
+                    path: path.path,
+                    bracket,
+                    stream,
+                }))
+            }
+            TokenKind::OpenCurlyBracket if let StructPolicy::Parse = s_policy => {
+                if path.ext.is_some() {
+                    let span = start.to(self.prev_token().span);
+                    self.feature(Feature::more_qualified_paths, span);
+                }
+
+                self.advance();
+
+                const DELIMITER: TokenKind = TokenKind::CloseCurlyBracket;
+                const SEPARATOR: TokenKind = TokenKind::Comma;
+                let mut fields = Vec::new();
+                let mut base = None;
+
+                while !self.consume(DELIMITER) {
+                    if self.consume(TokenKind::DoubleDot) {
+                        base = Some(if self.token.kind != DELIMITER {
+                            Some(self.parse_expr()?)
+                        } else {
+                            None
+                        });
+                        self.parse(DELIMITER)?;
+                        break;
+                    }
+
+                    let attrs = self.parse_attrs(ast::AttrStyle::Outer)?;
+
+                    let (binder, numeric) = self.parse_common_or_numeric_ident()?;
+
+                    let body = if self.consume_or_parse(TokenKind::SingleColon, !numeric)? {
+                        Some(self.parse_expr()?)
+                    } else {
+                        None
+                    };
+
+                    fields.push(ast::StructExprField { attrs, binder, body });
+
+                    if self.token.kind != DELIMITER {
+                        self.parse(SEPARATOR)?;
+                    }
+                }
+
+                ast::ExprKind::Struct(Box::new(ast::StructExpr { path, fields, base }))
+            }
+            _ => ast::ExprKind::Path(Box::new(path)),
+        })
     }
 
     fn fin_parse_unsafe_binder_cast(
