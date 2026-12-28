@@ -5,31 +5,22 @@ impl<'src> super::Parser<'_, '_, 'src> {
     pub(super) fn parse_delimited_token_stream(
         &mut self,
     ) -> Result<(ast::Bracket, ast::TokenStream)> {
-        match self.token.kind {
-            TokenKind::OpenRoundBracket => {
-                self.advance();
-                self.fin_parse_delimited_token_stream(ast::Bracket::Round)
-            }
-            TokenKind::OpenSquareBracket => {
-                self.advance();
-                self.fin_parse_delimited_token_stream(ast::Bracket::Square)
-            }
-            TokenKind::OpenCurlyBracket => {
-                self.advance();
-                self.fin_parse_delimited_token_stream(ast::Bracket::Curly)
-            }
+        let bracket = match self.token.kind {
+            TokenKind::OpenRoundBracket => ast::Bracket::Round,
+            TokenKind::OpenSquareBracket => ast::Bracket::Square,
+            TokenKind::OpenCurlyBracket => ast::Bracket::Curly,
             _ => {
-                self.unexpected(
-                    self.token,
-                    frags![
-                        TokenKind::OpenRoundBracket,
-                        TokenKind::OpenSquareBracket,
-                        TokenKind::OpenCurlyBracket,
-                    ],
-                );
-                Err(())
+                let expected = frags![
+                    TokenKind::OpenRoundBracket,
+                    TokenKind::OpenSquareBracket,
+                    TokenKind::OpenCurlyBracket,
+                ];
+                self.unexpected(self.token, expected);
+                return Err(());
             }
-        }
+        };
+        self.advance();
+        self.fin_parse_delimited_token_stream(bracket)
     }
 
     pub(super) fn fin_parse_delimited_token_stream(
