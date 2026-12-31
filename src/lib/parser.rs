@@ -24,8 +24,6 @@ use base::{MatchAgainstArbitraryToken, TokenCategory, TokenPrefix};
 
 type Result<T, E = ()> = std::result::Result<T, E>;
 
-#[expect(clippy::missing_errors_doc)] // FIXME: TODO
-#[expect(clippy::result_unit_err)] // handled via an out-parameter
 pub fn parse_file<'sto, 'src>(
     tokens: Tokens<'sto, 'src>,
     source: &'src str,

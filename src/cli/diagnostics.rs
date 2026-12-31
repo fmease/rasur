@@ -137,7 +137,7 @@ impl ToDiagStr for Token {
 
     fn to_diag_str(&self, source: Option<&str>) -> Cow<'static, str> {
         match (self.kind, source) {
-            (TokenKind::CommonIdent, Some(source)) => {
+            (TokenKind::Ident, Some(source)) => {
                 format!("identifier `{}`", source.at(self.span)).into()
             }
             _ => self.kind.to_diag_str(()),

@@ -274,7 +274,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
                 self.advance();
                 return Ok(ast::Expr { attrs, kind: ast::ExprKind::Await(Box::new(left)) });
             }
-            TokenKind::CommonIdent => false,
+            TokenKind::Ident => false,
             TokenKind::Match => {
                 self.store.feature(Feature::postfix_match, self.token.span);
                 self.advance();
@@ -298,7 +298,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
                     self.token,
                     frags![
                         TokenKind::Await,
-                        TokenKind::CommonIdent,
+                        TokenKind::Ident,
                         TokenKind::Match,
                         TokenKind::NumLit,
                         TokenKind::Use,
@@ -862,7 +862,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
 
                     let attrs = self.parse_attrs(ast::AttrStyle::Outer)?;
 
-                    let (binder, numeric) = self.parse_common_or_numeric_ident()?;
+                    let (binder, numeric) = self.parse_ident_or_numeric_ident()?;
 
                     let body = if self.consume_or_parse(TokenKind::SingleColon, !numeric)? {
                         Some(self.parse_expr()?)
@@ -1152,11 +1152,8 @@ impl<'src> super::Parser<'_, '_, 'src> {
     }
 
     fn consume_label(&mut self) -> Option<ast::Label<'src>> {
-        self.consume_ticked_ident(
-            |kind| matches!(kind, TokenKind::CommonIdent),
-            ErrorKind::ReservedLabel,
-        )
-        .map(ast::Label)
+        self.consume_ticked_ident(|kind| matches!(kind, TokenKind::Ident), ErrorKind::ReservedLabel)
+            .map(ast::Label)
     }
 
     fn parse_label(&mut self) -> Result<ast::Label<'src>> {

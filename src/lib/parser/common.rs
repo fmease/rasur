@@ -19,17 +19,16 @@ impl<'src> super::Parser<'_, '_, 'src> {
         if self.consume(TokenKind::Mut) { ast::Mut::Yes } else { ast::Mut::No }
     }
 
-    // FIXME: Temporary API
-    pub(super) fn parse_common_ident_or(
+    pub(super) fn parse_ident_or(
         &mut self,
         exception: TokenKind,
     ) -> Result<(ast::Ident<'src>, bool)> {
-        let exception = if self.token.kind == TokenKind::CommonIdent {
+        let exception = if self.token.kind == TokenKind::Ident {
             false
         } else if self.token.kind == exception {
             true
         } else {
-            self.unexpected(self.token, frags![TokenKind::CommonIdent, exception]);
+            self.unexpected(self.token, frags![TokenKind::Ident, exception]);
             return Err(());
         };
 
@@ -38,15 +37,12 @@ impl<'src> super::Parser<'_, '_, 'src> {
         Ok((ident, exception))
     }
 
-    // FIXME: Temporary API, replace with parse(CommonIdent)
-    pub fn parse_common_ident(&mut self) -> Result<ast::Ident<'src>> {
-        self.consume_common_ident()
-            .ok_or_else(|| self.unexpected(self.token, frags![TokenKind::CommonIdent]))
+    pub fn parse_ident(&mut self) -> Result<ast::Ident<'src>> {
+        self.consume_ident().ok_or_else(|| self.unexpected(self.token, frags![TokenKind::Ident]))
     }
 
-    // FIXME: Temporary API, replace with consume(CommonIdent)
-    pub(super) fn consume_common_ident(&mut self) -> Option<ast::Ident<'src>> {
-        let TokenKind::CommonIdent = self.token.kind else { return None };
+    pub(super) fn consume_ident(&mut self) -> Option<ast::Ident<'src>> {
+        let TokenKind::Ident = self.token.kind else { return None };
         let ident = self.ident(self.token.span);
         self.advance();
         Some(ident)
@@ -135,7 +131,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
                 && let Some((start, binder)) = this.probe(|this| {
                     let start = this.token.span;
                     this.parse(TokenKind::Const).ok()?;
-                    let binder = this.parse_common_ident().ok()?;
+                    let binder = this.parse_ident().ok()?;
                     this.parse(TokenKind::SingleColon).ok()?;
                     Some((start, binder))
                 }) {
@@ -226,7 +222,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
 
         match self.peek(offset).kind {
             TokenKind::False
-            | TokenKind::CommonIdent
+            | TokenKind::Ident
             | TokenKind::SelfLower
             | TokenKind::True
             | TokenKind::Underscore => self.peek(offset + 1).kind == TokenKind::SingleColon,
@@ -246,8 +242,8 @@ impl<'src> super::Parser<'_, '_, 'src> {
             return true;
         }
 
-        // FIXME: rustc checks for (general) Ident, not CommonIdent. Investigate if it really matters.
-        if let TokenKind::TickedIdent | TokenKind::CommonIdent = token.kind
+        // FIXME: rustc checks for IdentOrKeyword, not Ident. Investigate if it really matters.
+        if let TokenKind::Ident | TokenKind::TickedIdent = token.kind
             && let TokenKind::SingleGreaterThan
             | TokenKind::Comma
             | TokenKind::SingleColon
@@ -318,7 +314,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
     pub(super) fn parse_borrow_kind_and_mutability<X: ParseBorrowKind + std::fmt::Debug>(
         &mut self,
     ) -> (ast::BorrowKind<X>, ast::Mut) {
-        if let TokenKind::CommonIdent | TokenKind::StroppedIdent = self.token.kind
+        if let TokenKind::Ident | TokenKind::StroppedIdent = self.token.kind
             && let Some(mut_) = match self.peek(1).kind {
                 TokenKind::Mut => Some(ast::Mut::Yes),
                 TokenKind::Const => Some(ast::Mut::No),
@@ -405,8 +401,8 @@ impl<'src> super::Parser<'_, '_, 'src> {
         (ident, extra)
     }
 
-    pub(super) fn parse_common_or_numeric_ident(&mut self) -> Result<(ast::Ident<'src>, bool)> {
-        let pair @ (binder, numeric) = self.parse_common_ident_or(TokenKind::NumLit)?;
+    pub(super) fn parse_ident_or_numeric_ident(&mut self) -> Result<(ast::Ident<'src>, bool)> {
+        let pair @ (binder, numeric) = self.parse_ident_or(TokenKind::NumLit)?;
         if numeric {
             self.validate_numeric_ident(binder, ExpInNumIdentPolicy::Reject);
         }
@@ -435,8 +431,8 @@ impl<'src> super::Parser<'_, '_, 'src> {
         const DELIMITER: TokenKind = TokenKind::CloseRoundBracket;
         const SEPARATOR: TokenKind = TokenKind::SingleDot;
         loop {
-            let (TokenKind::CommonIdent | TokenKind::NumLit) = self.token.kind else {
-                self.unexpected(self.token, frags![TokenKind::CommonIdent, TokenKind::NumLit]);
+            let (TokenKind::Ident | TokenKind::NumLit) = self.token.kind else {
+                self.unexpected(self.token, frags![TokenKind::Ident, TokenKind::NumLit]);
                 return Err(());
             };
 
@@ -461,7 +457,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
         self.parse(TokenKind::SingleDot)?;
         self.parse(TokenKind::OpenCurlyBracket)?;
         self.fin_parse_delim_seq(TokenKind::CloseCurlyBracket, TokenKind::Comma, |this| {
-            let (binder, _numeric) = this.parse_common_or_numeric_ident()?;
+            let (binder, _numeric) = this.parse_ident_or_numeric_ident()?;
             Ok(binder)
         })
     }

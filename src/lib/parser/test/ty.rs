@@ -90,7 +90,7 @@ fn bare_trait_object_tys() {
         // The diagnostic could be better (we're expecting `Hold<const { … }>` at this point).
         Err([Error {
             kind: ErrorKind::UnexpectedToken(
-                TokenKind::CommonIdent,
+                TokenKind::Ident,
                 [Fragment::Token(TokenKind::OpenCurlyBracket)],
             ),
             ..

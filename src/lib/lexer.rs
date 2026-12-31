@@ -621,7 +621,7 @@ impl<'sto, 'src> Lexer<'sto, 'src> {
 
                 self.validate_raw_ident(unprefixed, IdentKind::Normal);
 
-                return TokenKind::CommonIdent;
+                return TokenKind::Ident;
             }
             (_, Some(char @ ('"' | '\'' | '#'))) if self.edition >= Edition::Rust2021 => {
                 self.error(ErrorKind::ReservedPrefix, self.span(start));
@@ -935,6 +935,6 @@ pub(crate) fn lex_keyword(source: &str, stropped: Stropped, edition: Edition) ->
         "wrap_binder" if stropped => TokenKind::WrapBinder,
         "yield" => TokenKind::Yield,
         _ if stropped => TokenKind::StroppedIdent,
-        _ => TokenKind::CommonIdent,
+        _ => TokenKind::Ident,
     }
 }

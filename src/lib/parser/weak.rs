@@ -10,7 +10,7 @@ pub(super) trait Weak: Copy {
     const STR: &str;
 
     fn check(self, p: &Parser<'_, '_, '_>) -> bool {
-        matches!(p.token.kind, TokenKind::CommonIdent | TokenKind::StroppedIdent)
+        matches!(p.token.kind, TokenKind::Ident | TokenKind::StroppedIdent)
             && p.keyword(p.token.span) == Self::STR
             && self.qualifies(p)
     }
@@ -19,7 +19,7 @@ pub(super) trait Weak: Copy {
     where
         Self: MatchAgainstArbitraryToken,
     {
-        matches!(token.kind, TokenKind::CommonIdent | TokenKind::StroppedIdent)
+        matches!(token.kind, TokenKind::Ident | TokenKind::StroppedIdent)
             && p.keyword(token.span) == Self::STR
     }
 
@@ -53,12 +53,12 @@ weak! {
     Bikeshed "bikeshed",
     ContractEnsures "contract_ensures",
     ContractRequires "contract_requires",
-    Default "default" |p| p.peek(1).kind.is_ident(),
+    Default "default" |p| p.peek(1).kind.is_ident_or_keyword(),
     Dyn "dyn" |p| p.edition == Edition::Rust2015 && p.begins_2015_dyn_bound(p.peek(1)),
     Is "is",
     MacroRules "macro_rules" |p|
         p.peek(1).kind == TokenKind::SingleBang
-            && p.peek(2).kind == TokenKind::CommonIdent,
+            && p.peek(2).kind == TokenKind::Ident,
     Null "null",
     Pin "pin",
     Raw "raw",
@@ -66,12 +66,12 @@ weak! {
     //       <https://github.com/rust-lang/rust/issues/148238>
     Reuse "reuse" |p| {
         let token = p.peek(1);
-        token.kind.is_ident()
+        token.kind.is_ident_or_keyword()
             || p.matches(TokenPrefix::LessThan, token)
             && p.begins_ty(2)
     },
     // Alternatively, we could check `$kind.is_ident() && $kind != TokenKind::As`
     Safe "safe" |p| matches!(p.peek(1).kind, TokenKind::Extern | TokenKind::Fn | TokenKind::Static),
-    Union "union" |p| p.peek(1).kind == TokenKind::CommonIdent,
+    Union "union" |p| p.peek(1).kind == TokenKind::Ident,
     Yeet "yeet",
 }

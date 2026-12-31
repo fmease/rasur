@@ -151,7 +151,7 @@ fn structs() {
         Err([Error {
             kind: ErrorKind::UnexpectedToken(
                 TokenKind::Underscore,
-                [Fragment::Token(TokenKind::CommonIdent), Fragment::Token(TokenKind::NumLit)]
+                [Fragment::Token(TokenKind::Ident), Fragment::Token(TokenKind::NumLit)]
             ),
             ..
         }])
@@ -186,7 +186,7 @@ fn structs() {
         Err([Error {
             kind: ErrorKind::UnexpectedToken(
                 TokenKind::DoubleDot,
-                [Fragment::Token(TokenKind::CommonIdent), Fragment::Token(TokenKind::NumLit)]
+                [Fragment::Token(TokenKind::Ident), Fragment::Token(TokenKind::NumLit)]
             ),
             ..
         }])
@@ -231,7 +231,7 @@ fn structs() {
         Err([Error {
             kind: ErrorKind::UnexpectedToken(
                 TokenKind::NumLit,
-                [Fragment::Token(TokenKind::CommonIdent)]
+                [Fragment::Token(TokenKind::Ident)]
             ),
             ..
         }])

@@ -1,7 +1,7 @@
 // Features
 #![feature(char_is_xid)]
-#![feature(const_cmp)]
 #![feature(const_clone)]
+#![feature(const_cmp)]
 #![feature(const_default)]
 #![feature(const_trait_impl)]
 #![feature(decl_macro)]
@@ -12,6 +12,7 @@
 #![feature(import_trait_associated_functions)]
 #![feature(macro_metavar_expr)]
 #![feature(mut_ref)]
+#![feature(mut_restriction)]
 #![feature(negative_impls)]
 #![feature(step_trait)]
 #![feature(type_alias_impl_trait)]

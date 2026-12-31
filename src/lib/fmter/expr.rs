@@ -540,7 +540,7 @@ impl Fmt for ast::Label<'_> {
 
         fmt!(cx, "'");
         match lex_keyword(name, Stropped::No, cx.edition) {
-            TokenKind::CommonIdent => {}
+            TokenKind::Ident => {}
             _ => fmt!(cx, "r#"),
         }
         name.fmt(cx);

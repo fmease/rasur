@@ -318,7 +318,7 @@ impl Fmt for ast::Lifetime<'_> {
 
         fmt!(cx, "'");
         match lex_keyword(name, Stropped::No, cx.edition) {
-            TokenKind::CommonIdent | TokenKind::Static | TokenKind::Underscore => {}
+            TokenKind::Ident | TokenKind::Static | TokenKind::Underscore => {}
             _ => fmt!(cx, "r#"),
         }
         name.fmt(cx);

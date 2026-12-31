@@ -94,10 +94,6 @@ impl<'src> super::Parser<'_, '_, 'src> {
         }
 
         match self.token.kind {
-            TokenKind::CommonIdent if self.check(weak::Dyn) => {
-                self.advance();
-                return self.fin_parse_dyn_trait_object_ty(p_policy);
-            }
             TokenKind::DoubleAmpersand => {
                 self.advance();
                 let pointee = self.fin_parse_ref_ty()?;
@@ -146,6 +142,10 @@ impl<'src> super::Parser<'_, '_, 'src> {
                 let expr = self.parse_expr()?;
                 self.parse(TokenKind::CloseRoundBracket)?;
                 return Ok(ast::Ty::DirectConst(Box::new(expr)));
+            }
+            TokenKind::Ident if self.check(weak::Dyn) => {
+                self.advance();
+                return self.fin_parse_dyn_trait_object_ty(p_policy);
             }
             TokenKind::Impl => {
                 self.advance();
@@ -283,7 +283,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
 
         loop {
             let qualifier = match self.token.kind {
-                TokenKind::CommonIdent | TokenKind::StroppedIdent => {
+                TokenKind::Ident | TokenKind::StroppedIdent => {
                     match self.keyword(self.token.span) {
                         weak::Safe::STR if weak::Safe.qualifies(self) => Qualifier::Safe,
                         _ => break,
@@ -436,7 +436,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
                 match this.token.kind {
                     TokenKind::Const => {
                         this.advance();
-                        let binder = this.parse_common_ident()?;
+                        let binder = this.parse_ident()?;
                         let ty = this.parse_ty_annotation()?;
                         let default = this
                             .consume(TokenKind::SingleEquals)
@@ -444,7 +444,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
                             .transpose()?;
                         (binder, ast::GenericParamKind::Const { ty, default })
                     }
-                    TokenKind::CommonIdent => {
+                    TokenKind::Ident => {
                         let ident = this.ident(this.token.span);
                         this.advance();
                         let bounds = if this.consume(TokenKind::SingleColon) {
@@ -605,7 +605,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
                         return Ok(ast::Capture::Lifetime(lt));
                     }
                     match this.token.kind {
-                        TokenKind::CommonIdent | TokenKind::SelfUpper => {
+                        TokenKind::Ident | TokenKind::SelfUpper => {
                             let param = this.ident(this.token.span);
                             this.advance();
                             Ok(ast::Capture::TyOrConst(param))
@@ -773,9 +773,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
 
     pub(super) fn consume_lifetime(&mut self) -> Option<ast::Lifetime<'src>> {
         self.consume_ticked_ident(
-            |kind| {
-                matches!(kind, TokenKind::CommonIdent | TokenKind::Underscore | TokenKind::Static)
-            },
+            |kind| matches!(kind, TokenKind::Ident | TokenKind::Underscore | TokenKind::Static),
             ErrorKind::ReservedLifetime,
         )
         .map(ast::Lifetime)

@@ -303,19 +303,17 @@ impl<'src> Parser<'_, '_, 'src> {
                 self.advance();
                 return self.fin_parse_enum_item();
             }
-            TokenKind::CommonIdent | TokenKind::StroppedIdent => {
-                match self.keyword(self.token.span) {
-                    weak::MacroRules::STR if weak::MacroRules.qualifies(self) => {
-                        self.advance();
-                        return self.fin_parse_old_style_macro_def();
-                    }
-                    weak::Union::STR if weak::Union.qualifies(self) => {
-                        self.advance();
-                        return self.fin_parse_union_item();
-                    }
-                    _ => {}
+            TokenKind::Ident | TokenKind::StroppedIdent => match self.keyword(self.token.span) {
+                weak::MacroRules::STR if weak::MacroRules.qualifies(self) => {
+                    self.advance();
+                    return self.fin_parse_old_style_macro_def();
                 }
-            }
+                weak::Union::STR if weak::Union.qualifies(self) => {
+                    self.advance();
+                    return self.fin_parse_union_item();
+                }
+                _ => {}
+            },
             TokenKind::Macro => {
                 self.store.feature(Feature::decl_macro, self.token.span);
                 self.advance();
@@ -359,7 +357,7 @@ impl<'src> Parser<'_, '_, 'src> {
                 }
                 TokenKind::Fn => Qualifier::Fn,
                 TokenKind::Gen => Qualifier::Gen(self.token.span),
-                TokenKind::CommonIdent | TokenKind::StroppedIdent => {
+                TokenKind::Ident | TokenKind::StroppedIdent => {
                     match self.keyword(self.token.span) {
                         weak::Auto::STR if weak::Auto.qualifies(self) => {
                             Qualifier::Auto(self.token.span)
@@ -430,7 +428,7 @@ impl<'src> Parser<'_, '_, 'src> {
         &mut self,
         override_policy: ast::OverridePolicy,
     ) -> Result<ast::ItemKind<'src>> {
-        let (binder, _) = self.parse_common_ident_or(TokenKind::Underscore)?;
+        let (binder, _) = self.parse_ident_or(TokenKind::Underscore)?;
         let params = {
             let start = self.token.span;
             self.parse_generic_param_list()?.inspect(|_| {
@@ -467,7 +465,7 @@ impl<'src> Parser<'_, '_, 'src> {
 
     /// Finish parsing an enumeration item assuming the leading `enum` has been parsed already.
     fn fin_parse_enum_item(&mut self) -> Result<ast::ItemKind<'src>> {
-        let binder = self.parse_common_ident()?;
+        let binder = self.parse_ident()?;
         let generics = self.parse_generics()?;
 
         self.parse(TokenKind::OpenCurlyBracket)?;
@@ -483,7 +481,7 @@ impl<'src> Parser<'_, '_, 'src> {
     fn parse_variant(&mut self) -> Result<ast::Variant<'src>> {
         let attrs = self.parse_attrs(ast::AttrStyle::Outer)?;
         let vis = self.parse_visibility()?;
-        let (binder, unnamed) = self.parse_common_ident_or(TokenKind::Underscore)?;
+        let (binder, unnamed) = self.parse_ident_or(TokenKind::Underscore)?;
         if unnamed {
             self.store.feature(Feature::unnamed_enum_variants, binder.span);
         }
@@ -532,7 +530,7 @@ impl<'src> Parser<'_, '_, 'src> {
             } else {
                 ast::Safety::Inherited
             };
-            let binder = this.parse_common_ident()?;
+            let binder = this.parse_ident()?;
             let ty = this.parse_ty_annotation()?;
             let default = this.parse_field_default()?;
             Ok(ast::StructFieldDef { attrs, vis, mut_restriction, safety, binder, ty, default })
@@ -597,10 +595,10 @@ impl<'src> Parser<'_, '_, 'src> {
 
     /// Finish parsing an extern crate item assuming the leading `extern crate` has been parsed already.
     fn fin_parse_extern_crate_item(&mut self) -> Result<ast::ItemKind<'src>> {
-        let (target, _) = self.parse_common_ident_or(TokenKind::SelfLower)?;
+        let (target, _) = self.parse_ident_or(TokenKind::SelfLower)?;
         let binder = self
             .consume(TokenKind::As)
-            .then(|| self.parse_common_ident_or(TokenKind::Underscore).map(|(binder, _)| binder))
+            .then(|| self.parse_ident_or(TokenKind::Underscore).map(|(binder, _)| binder))
             .transpose()?;
 
         self.parse(TokenKind::Semicolon)?;
@@ -615,7 +613,7 @@ impl<'src> Parser<'_, '_, 'src> {
         cx: ItemCx,
         attrs: &mut Vec<ast::Attr<'src>>,
     ) -> Result<ast::ItemKind<'src>> {
-        let binder = self.parse_common_ident()?;
+        let binder = self.parse_ident()?;
         let gen_params = self.parse_generic_param_list()?.unwrap_or_default();
         let params = self.parse_fn_param_list(
             match (cx, self.edition) {
@@ -758,7 +756,7 @@ impl<'src> Parser<'_, '_, 'src> {
 
     /// Finish parsing a macro 2.0 definition assuming the leading `macro` has been parsed already.
     fn fin_parse_new_style_macro_def(&mut self) -> Result<ast::ItemKind<'src>> {
-        let binder = self.parse_common_ident()?;
+        let binder = self.parse_ident()?;
         let params = if self.consume(TokenKind::OpenRoundBracket) {
             let (_, params) = self.fin_parse_delimited_token_stream(ast::Bracket::Round)?;
             Some(params)
@@ -778,7 +776,7 @@ impl<'src> Parser<'_, '_, 'src> {
     fn fin_parse_old_style_macro_def(&mut self) -> Result<ast::ItemKind<'src>> {
         self.parse_unchecked(TokenKind::SingleBang);
 
-        let binder = self.parse_common_ident()?;
+        let binder = self.parse_ident()?;
 
         let (bracket, body) = self.parse_delimited_token_stream()?;
         if bracket != ast::Bracket::Curly {
@@ -797,7 +795,7 @@ impl<'src> Parser<'_, '_, 'src> {
         safety: ast::Safety,
         attrs: &mut Vec<ast::Attr<'src>>,
     ) -> Result<ast::ItemKind<'src>> {
-        let binder = self.parse_common_ident()?;
+        let binder = self.parse_ident()?;
         let items = if self.consume(TokenKind::OpenCurlyBracket) {
             self.parse_attrs_into(ast::AttrStyle::Inner, attrs)?;
             Some(self.parse_items(ItemCx::Boring, TokenKind::CloseCurlyBracket)?)
@@ -813,7 +811,7 @@ impl<'src> Parser<'_, '_, 'src> {
     /// Finish parsing a static item assuming the leading `static` has been parsed already.
     fn fin_parse_static_item(&mut self, safety: ast::Safety<()>) -> Result<ast::ItemKind<'src>> {
         let mut_ = self.parse_mut();
-        let binder = self.parse_common_ident()?;
+        let binder = self.parse_ident()?;
         let ty = self.parse_ty_annotation()?;
         let body = self.consume(TokenKind::SingleEquals).then(|| self.parse_expr()).transpose()?;
         self.parse(TokenKind::Semicolon)?;
@@ -823,7 +821,7 @@ impl<'src> Parser<'_, '_, 'src> {
 
     /// Finish parsing a struct item assuming the leading `struct` has been parsed already.
     fn fin_parse_struct_item(&mut self) -> Result<ast::ItemKind<'src>> {
-        let binder = self.parse_common_ident()?;
+        let binder = self.parse_ident()?;
         let mut generics = self.parse_generics()?;
         let kind = self.parse_variant_kind()?;
         if let ast::VariantKind::Tuple(_) = kind {
@@ -842,7 +840,7 @@ impl<'src> Parser<'_, '_, 'src> {
         modifiers: ast::TraitItemModifiers<'src>,
         attrs: &mut Vec<ast::Attr<'src>>,
     ) -> Result<ast::ItemKind<'src>> {
-        let binder = self.parse_common_ident()?;
+        let binder = self.parse_ident()?;
         let params = self.parse_generic_param_list()?.unwrap_or_default();
 
         if let span = self.token.span
@@ -908,7 +906,7 @@ impl<'src> Parser<'_, '_, 'src> {
         &mut self,
         override_policy: ast::OverridePolicy,
     ) -> Result<ast::ItemKind<'src>> {
-        let binder = self.parse_common_ident()?;
+        let binder = self.parse_ident()?;
         let params = self.parse_generic_param_list()?.unwrap_or_default();
         let bounds =
             if self.consume(TokenKind::SingleColon) { self.parse_bounds()? } else { Vec::new() };
@@ -987,7 +985,7 @@ impl<'src> Parser<'_, '_, 'src> {
                 path.segs.push(ast::PathSeg::ident(self.ident(self.token.span)));
                 self.advance();
                 let binder = if self.consume(TokenKind::As) {
-                    let (binder, _) = self.parse_common_ident_or(TokenKind::Underscore)?;
+                    let (binder, _) = self.parse_ident_or(TokenKind::Underscore)?;
                     Some(binder)
                 } else {
                     None
@@ -1089,9 +1087,8 @@ impl<'src> Parser<'_, '_, 'src> {
         &mut self,
         path: &mut ast::Path<'src, ast::ObligatorilyDisambiguatedGenericArgs>,
     ) -> Result<ast::DelegationPathTreeKind<'src>> {
-        let parse_binder = |this: &mut Self| {
-            this.consume(TokenKind::As).then(|| this.parse_common_ident()).transpose()
-        };
+        let parse_binder =
+            |this: &mut Self| this.consume(TokenKind::As).then(|| this.parse_ident()).transpose();
 
         Ok(match self.token.kind {
             TokenKind::OpenCurlyBracket => {

@@ -12,13 +12,10 @@ use utility::List1;
 pub struct Parser<'tok, 'sto, 'src> {
     tokens: &'tok [Token],
     pub store: &'sto Store,
-    // FIXME: pub mut(self)
-    pub token: Token,
+    pub mut(crate) token: Token,
     index: usize,
-    // FIXME: pub mut(self)
-    pub source: &'src str,
-    // FIXME: pub mut(self)
-    pub edition: Edition,
+    pub mut(self) source: &'src str,
+    pub mut(self) edition: Edition,
 }
 
 impl<'tok, 'sto, 'src> Parser<'tok, 'sto, 'src> {

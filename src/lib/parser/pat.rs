@@ -199,7 +199,7 @@ impl<'src> super::Parser<'_, '_, 'src> {
         match self.parse_mut_by_ref() {
             (ast::Mut::No, ast::ByRef::No) => {}
             (mut_, by_ref) => {
-                let binder = self.parse_common_ident()?;
+                let binder = self.parse_ident()?;
                 return self.fin_parse_binding_pat(mut_, by_ref, binder);
             }
         }
@@ -315,9 +315,9 @@ impl<'src> super::Parser<'_, '_, 'src> {
                         let unmarked = matches!((mut_, by_ref), (ast::Mut::No, ast::ByRef::No));
 
                         let (binder, numeric) = if unmarked {
-                            self.parse_common_or_numeric_ident()?
+                            self.parse_ident_or_numeric_ident()?
                         } else {
-                            (self.parse_common_ident()?, false)
+                            (self.parse_ident()?, false)
                         };
 
                         let (binder, body) = if unmarked

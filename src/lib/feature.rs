@@ -102,7 +102,6 @@ impl Feature {
         }
     }
 
-    // FIXME: Support "incomplete", too.
     pub const fn kind(self) -> FeatureKind {
         match self {
             Self::contract_internals | Self::internal_syntax => FeatureKind::Internal,

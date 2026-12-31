@@ -25,9 +25,9 @@ impl fmt::Debug for Token {
 #[derive_const(Clone, PartialEq, Eq)]
 pub enum TokenKind {
     //
-    // Ident
+    // Identifiers and keywords.
     //
-    // NOTE: Update `Self::is_ident` if you add a variant above this one.
+    // NOTE: Update `Self::is_ident_or_keyword` if you add a variant above this one.
     Abstract,
     As,
     Async,
@@ -35,7 +35,6 @@ pub enum TokenKind {
     Become,
     Box,
     Break,
-    CommonIdent,
     Const,
     Continue,
     Crate,
@@ -52,6 +51,7 @@ pub enum TokenKind {
     For,
     Gca,
     Gen,
+    Ident,
     If,
     Impl,
     In,
@@ -94,7 +94,7 @@ pub enum TokenKind {
     Where,
     While,
     WrapBinder,
-    // NOTE: Update `Self::is_ident` if you add a variant below this one!
+    // NOTE: Update `Self::is_ident_or_keyword` if you add a variant below this one!
     Yield,
     //
     // Other
@@ -166,7 +166,7 @@ pub enum TokenKind {
 }
 
 impl TokenKind {
-    pub const fn is_ident(self) -> bool {
+    pub const fn is_ident_or_keyword(self) -> bool {
         Self::Abstract as u8 <= self as u8 && self as u8 <= Self::Yield as u8
     }
 
@@ -195,7 +195,6 @@ impl TokenKind {
             Self::CloseSquareBracket => Repr::Src("]"),
             Self::Comma => Repr::Src(","),
             Self::Comment => Repr::Tag("comment"),
-            Self::CommonIdent => Repr::Tag("common identifier"),
             Self::Const => Repr::Src("const"),
             Self::Continue => Repr::Src("continue"),
             Self::Crate => Repr::Src("crate"),
@@ -228,6 +227,7 @@ impl TokenKind {
             Self::GreaterThanEquals => Repr::Src(">="),
             Self::Hash => Repr::Src("#"),
             Self::HypenEquals => Repr::Src("-="),
+            Self::Ident => Repr::Tag("identifier"),
             Self::If => Repr::Src("if"),
             Self::Impl => Repr::Src("impl"),
             Self::In => Repr::Src("in"),
@@ -322,5 +322,5 @@ pub(crate) macro PathSegKeyword() {
 }
 
 pub(crate) macro PathSegIdent() {
-    PathSegKeyword!() | TokenKind::CommonIdent
+    PathSegKeyword!() | TokenKind::Ident
 }

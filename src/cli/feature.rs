@@ -122,7 +122,7 @@ impl<'tok, 'sto, 'src> EarlyAttrParser<'tok, 'sto, 'src> {
                 self.p.advance();
                 return Ok(Cfg::True);
             }
-            TokenKind::CommonIdent => {
+            TokenKind::Ident => {
                 let source = self.p.source(self.p.token.span);
                 self.p.advance();
                 return Ok(match source {
@@ -227,7 +227,7 @@ impl<'tok, 'sto, 'src> EarlyAttrParser<'tok, 'sto, 'src> {
             let idents = this.p.fin_parse_delim_seq(
                 TokenKind::EndOfInput,
                 TokenKind::Comma,
-                Parser::parse_common_ident,
+                Parser::parse_ident,
             )?;
 
             for ident in idents {
